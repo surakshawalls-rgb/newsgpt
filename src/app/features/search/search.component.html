@@ -1,0 +1,23 @@
+<main class="search-page">
+  <h1>{{lang.t('खबर खोजें','Search news')}}</h1>
+  <form (submit)="search(); $event.preventDefault()">
+    <label for="search-query">{{lang.t('खोज शब्द','Search term')}}</label>
+    <div class="search-box">
+      <input id="search-query" name="query" [(ngModel)]="query" [placeholder]="lang.t('जैसे: भदोही शिक्षा','e.g. Bhadohi education')" />
+      <button type="submit" [disabled]="loading()">{{lang.t('खोजें','Search')}}</button>
+    </div>
+  </form>
+  @if (loading()) { <p>{{lang.t('खोज जारी है...','Searching...')}}</p> }
+  @else if (error()) { <p role="alert">{{ error() }}</p> }
+  @else if (searched() && articles().length === 0) { <p>{{lang.t('इस खोज के लिए खबर नहीं मिली।','No matching news.')}}</p> }
+  @else {
+    <section class="results">
+      @for (article of articles(); track article.id) {
+        <a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
+          <span>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy' }}</span>
+          <h2>{{ article.headline }}</h2>
+        </a>
+      }
+    </section>
+  }
+</main>

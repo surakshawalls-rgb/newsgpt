@@ -1,0 +1,5 @@
+{
+  "framework": "angular",
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist/news-gpt/browser"
+}

@@ -1,0 +1,9 @@
+<main class="page"><div class="toolbar"><button (click)="topics.set(!topics())">☰ {{lang.t('विषय','Topics')}}</button><strong>{{label(activeCategory())}}</strong><button (click)="reload()" [disabled]="loading()">↻ {{lang.t('ताज़ा करें','Refresh')}}</button></div>
+@if(topics()){<section class="topics"><h2>{{lang.t('अपनी पसंद की खबरें','Explore topics')}}</h2><div class="topic-grid">@for(c of categories;track c){<button (click)="selectCategory(c)" [class.active]="c===activeCategory()">{{label(c)}}</button>}</div></section>}
+@if(error()){<p role="status" class="notice">{{error()}} <button (click)="reload()">{{lang.t('पुनः प्रयास','Retry')}}</button></p>}
+@if(article();as a){<article class="reader" (pointerdown)="down($event)" (pointerup)="up($event)" (pointercancel)="cancel()">
+@if(a.imageUrl && !broken().includes(a.id)){<img [src]="a.imageUrl" [alt]="a.headline" draggable="false" (error)="imageFailed(a.id)" />}
+<div class="body"><div class="meta">{{label(a.category)}} · {{a.publishedAt | date:'dd MMM, HH:mm'}}</div><h1>{{a.headline}}</h1>@if(a.summary){<p>{{a.summary}}</p>}<p class="source">{{a.source}}</p><div class="toolbar"><button (click)="share(a)">{{lang.t('साझा करें','Share')}}</button><button (click)="openSource(a)">{{lang.t('पूरी खबर','Read source')}} ↗</button></div></div></article>
+<div class="toolbar"><button (click)="move(-1)" [disabled]="index()===0">↑ {{lang.t('पिछली','Previous')}}</button><span>{{index()+1}} / {{articles().length}}</span><button (click)="move(1)" [disabled]="index()>=articles().length-1">↓ {{lang.t('अगली','Next')}}</button></div>
+} @else if(loading()){<section class="notice" role="status">{{lang.t('खबरें लोड हो रही हैं…','Loading news…')}}</section>} @else {<section class="notice">{{lang.t('अभी कोई खबर नहीं है।','No news available yet.')}}</section>}
+</main>

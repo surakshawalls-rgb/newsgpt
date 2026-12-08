@@ -1,0 +1,28 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { getNewsFromProvider } from '../src/server/news-proxy.mjs';
+
+export default async function handler(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  if (request.method !== 'GET') {
+    response.writeHead(405, { Allow: 'GET', 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ error: 'Method not allowed.' }));
+    return;
+  }
+
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  const query = url.searchParams.get('query');
+  if (!query) {
+    response.writeHead(400, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ error: 'A query parameter is required.' }));
+    return;
+  }
+
+  const result = await getNewsFromProvider(query);
+  response.writeHead(result.status, {
+    'Cache-Control': 'public, max-age=60',
+    'Content-Type': 'application/json',
+  });
+  response.end(JSON.stringify(result.body));
+}
