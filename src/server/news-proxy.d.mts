@@ -3,4 +3,8 @@ export interface NewsProxyResult {
   body: unknown;
 }
 
-export function getNewsFromProvider(query: string): Promise<NewsProxyResult>;
+export function getNewsFromProvider(
+  query: string,
+  language?: 'hi' | 'en',
+  offset?: number,
+): Promise<NewsProxyResult>;

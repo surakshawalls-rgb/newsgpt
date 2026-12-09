@@ -1,8 +1,9 @@
-import { LanguageService } from './core/services/language.service';
+import { Language, LanguageService } from './core/services/language.service';
 import { Component, signal, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { RouterLink } from '@angular/router';
 import { appConfig } from './core/config/app.config';
+import { LocationService } from './core/services/location.service';
 
 @Component({
   selector: 'app-root',
@@ -12,5 +13,11 @@ import { appConfig } from './core/config/app.config';
 })
 export class App {
   readonly lang = inject(LanguageService);
+  readonly location = inject(LocationService);
   protected readonly title = signal(appConfig.hindiName);
+
+  chooseLanguage(language: Language): void {
+    this.lang.choose(language);
+    this.location.startInitialDetection();
+  }
 }

@@ -3,7 +3,6 @@ import { LanguageService } from '../../core/services/language.service';
 import { Component, signal, inject, effect, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { NewsService } from '../../core/services/news.service';
 import { NewsArticle } from '../../core/models/news.models';
 
@@ -34,13 +33,9 @@ export class SearchComponent implements OnDestroy {
     this.request?.unsubscribe();
     this.request = this.newsService.search(query).subscribe({
       next: (articles) => { this.articles.set(articles); this.loading.set(false); },
-      error: (error: HttpErrorResponse) => {
+      error: (error: unknown) => {
         this.articles.set([]);
-        this.error.set(
-          error.status === 429
-            ? 'समाचार सेवा पर अभी अधिक अनुरोध हैं। कुछ मिनट बाद फिर प्रयास करें।'
-            : this.lang.t('खबरें लोड नहीं हो सकीं। कृपया दोबारा प्रयास करें।','Unable to load news. Please retry.'),
-        );
+        this.error.set(this.newsService.userFacingError(error));
         this.loading.set(false);
       },
     });

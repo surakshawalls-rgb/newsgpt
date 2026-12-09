@@ -1,26 +1,399 @@
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, map, timeout } from 'rxjs';
-import { NewsArticle, NewsCategory, NEWS_CATEGORIES } from '../models/news.models';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  map,
+  retry,
+  throwError,
+  timer,
+  timeout,
+} from 'rxjs';
+import {
+  NEWS_CATEGORIES,
+  NEWS_CATEGORY_LABELS_EN,
+  NEWS_TOPIC_KEYS,
+  NewsArticle,
+  NewsCategory,
+} from '../models/news.models';
 import { appConfig } from '../config/app.config';
-import { LanguageService } from './language.service';
-export const TOPIC_KEYS=['all','local-news','uttar-pradesh','national','politics','education','jobs','business','agriculture','health','sports'];
-export const TOPIC_EN=['All','Local news','Uttar Pradesh','National','Politics','Education','Jobs','Business','Agriculture','Health','Sports'];
-interface Row {id:string;headline:string;summary:string|null;language:'hi'|'en';original_source_url:string;image_url:string|null;published_at:string;original_published_at:string|null;feed_topic:string;feed_source:string|null;is_breaking:boolean;}
-@Injectable({providedIn:'root'})
+import { Language, LanguageService } from './language.service';
+import type { LocalNewsArea } from './location.service';
+
+export const TOPIC_KEYS = NEWS_TOPIC_KEYS;
+export const TOPIC_EN = NEWS_CATEGORY_LABELS_EN;
+
+const FEED_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const NEWS_PAGE_SIZE = 100;
+
+export interface NewsPage {
+  articles: NewsArticle[];
+  hasMore: boolean;
+  nextOffset: number;
+}
+
+interface NewsRow {
+  id: string;
+  headline: string;
+  summary: string | null;
+  language: 'hi' | 'en';
+  original_source_url: string;
+  image_url: string | null;
+  published_at: string;
+  original_published_at: string | null;
+  feed_topic: string;
+  feed_source: string | null;
+  is_breaking: boolean;
+}
+
+interface ProviderArticle {
+  title: string;
+  url: string;
+  seendate?: string;
+  domain?: string;
+  socialimage?: string;
+}
+
+interface ProviderResponse {
+  articles?: ProviderArticle[];
+  hasMore?: boolean;
+  nextOffset?: number;
+}
+
+const PROVIDER_FALLBACK_QUERIES: Record<NewsCategory, Record<Language, string>> = {
+  सभी: { hi: 'भारत समाचार', en: 'India news' },
+  'स्थानीय समाचार': {
+    hi: 'भदोही OR "संत रविदास नगर" OR ज्ञानपुर',
+    en: 'Bhadohi OR "Sant Ravidas Nagar" OR Gyanpur',
+  },
+  'उत्तर प्रदेश': { hi: 'उत्तर प्रदेश', en: 'Uttar Pradesh OR UP India' },
+  राष्ट्रीय: { hi: 'भारत समाचार', en: 'India national news' },
+  अंतरराष्ट्रीय: { hi: 'अंतरराष्ट्रीय समाचार', en: 'international news' },
+  राजनीति: { hi: 'भारत की राजनीति', en: 'India politics' },
+  शिक्षा: { hi: 'भारत शिक्षा', en: 'India education' },
+  रोजगार: { hi: 'भारत नौकरी OR रोजगार', en: 'India jobs OR recruitment' },
+  व्यापार: { hi: 'भारत व्यापार', en: 'India business OR trade' },
+  कृषि: { hi: 'भारत कृषि', en: 'India agriculture OR farming' },
+  स्वास्थ्य: { hi: 'भारत स्वास्थ्य', en: 'India health OR healthcare' },
+  खेल: { hi: 'भारत खेल OR क्रिकेट', en: 'India sports OR Indian cricket' },
+  प्रौद्योगिकी: { hi: 'भारत प्रौद्योगिकी OR तकनीक', en: 'India technology OR tech' },
+  मनोरंजन: { hi: 'भारत मनोरंजन', en: 'India entertainment' },
+  'सरकारी योजनाएं': {
+    hi: 'भारत सरकारी योजनाएं',
+    en: 'India government schemes',
+  },
+};
+
+@Injectable({ providedIn: 'root' })
 export class NewsService {
- private http=inject(HttpClient); private lang=inject(LanguageService);
- private headers=new HttpHeaders({apikey:appConfig.supabasePublishableKey});
- private read(category:NewsCategory, query?:string):Observable<NewsArticle[]> {
-  const topic=TOPIC_KEYS[NEWS_CATEGORIES.indexOf(category)];
-  let params=new HttpParams().set('select','id,headline,summary,language,original_source_url,image_url,published_at,original_published_at,feed_topic,feed_source,is_breaking').set('publication_status','eq.published').set('language','eq.'+this.lang.language()).set('order','published_at.desc,id.desc').set('limit','80');
-  if(topic!=='all')params=params.set('feed_topic','eq.'+topic);
-  if(query)params=params.set('headline','ilike.*'+query.replace(/[*,()%_\\]/g,' ').trim()+'*');
-  return this.http.get<Row[]>(appConfig.supabaseUrl+'/rest/v1/news_articles',{headers:this.headers,params}).pipe(timeout(12000),map(rows=>rows.filter(r=>/^https?:\/\//i.test(r.original_source_url)).map(r=>({id:r.id,headline:r.headline,summary:r.summary||'',category:NEWS_CATEGORIES[TOPIC_KEYS.indexOf(r.feed_topic)]||'सभी',location:'',source:r.feed_source||new URL(r.original_source_url).hostname,sourceUrl:r.original_source_url,imageUrl:r.image_url&&/^https?:\/\//i.test(r.image_url)?r.image_url:undefined,publishedAt:r.original_published_at||r.published_at,language:r.language,breaking:r.is_breaking}))));
- }
- getByCategory(category:NewsCategory){return this.read(category);}
- search(query='भदोही'){return this.read('सभी',query);}
- cacheKey(category:NewsCategory){return 'newsgpt-feed-v2:'+this.lang.language()+':'+category;}
- cached(category:NewsCategory):NewsArticle[]{try{return JSON.parse(localStorage.getItem(this.cacheKey(category))||'[]');}catch{return [];}}
- save(category:NewsCategory,articles:NewsArticle[]){try{localStorage.setItem(this.cacheKey(category),JSON.stringify(articles));}catch{}}
+  private readonly http = inject(HttpClient);
+  private readonly language = inject(LanguageService);
+  private readonly headers = new HttpHeaders({ apikey: appConfig.supabasePublishableKey });
+  private databaseSchemaMissingUntil = 0;
+
+  private read(category: NewsCategory, query?: string, offset = 0): Observable<NewsPage> {
+    if (this.databaseSchemaMissingUntil > Date.now()) {
+      return this.readFromProvider(category, query, offset);
+    }
+
+    const topic = TOPIC_KEYS[NEWS_CATEGORIES.indexOf(category)];
+    let params = new HttpParams()
+      .set(
+        'select',
+        'id,headline,summary,language,original_source_url,image_url,published_at,original_published_at,feed_topic,feed_source,is_breaking',
+      )
+      .set('publication_status', 'eq.published')
+      .set('language', `eq.${this.language.language()}`)
+      .set('order', 'published_at.desc,id.desc')
+      .set('limit', String(NEWS_PAGE_SIZE))
+      .set('offset', String(offset));
+
+    if (topic !== 'all') params = params.set('feed_topic', `eq.${topic}`);
+    if (query) {
+      const safeQuery = query.replace(/[*,()%_\\]/g, ' ').trim();
+      params = params.set('headline', `ilike.*${safeQuery}*`);
+    }
+
+    return this.http
+      .get<NewsRow[]>(`${appConfig.supabaseUrl}/rest/v1/news_articles`, {
+        headers: this.headers,
+        params,
+      })
+      .pipe(
+        timeout(8000),
+        retry({
+          count: 1,
+          delay: (error: unknown) => {
+            const retryable =
+              error instanceof TimeoutError ||
+              (error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500));
+            return retryable ? timer(800) : throwError(() => error);
+          },
+        }),
+        timeout(17000),
+        map((rows) => ({
+          articles: rows.flatMap((row) => {
+            let sourceUrl: URL;
+            try {
+              sourceUrl = new URL(row.original_source_url);
+            } catch {
+              return [];
+            }
+            if (sourceUrl.protocol !== 'http:' && sourceUrl.protocol !== 'https:') return [];
+
+            const topicIndex = TOPIC_KEYS.findIndex((key) => key === row.feed_topic);
+            return [{
+              id: row.id,
+              headline: row.headline,
+              summary: row.summary ?? '',
+              category: NEWS_CATEGORIES[topicIndex] ?? 'सभी',
+              location: '',
+              source: row.feed_source || sourceUrl.hostname,
+              sourceUrl: sourceUrl.toString(),
+              imageUrl: this.safeImageUrl(row.image_url),
+              publishedAt: row.original_published_at || row.published_at,
+              language: row.language,
+              breaking: row.is_breaking,
+            }];
+          }),
+          hasMore: rows.length === NEWS_PAGE_SIZE,
+          nextOffset: offset + rows.length,
+        })),
+        catchError((error: unknown) => {
+          if (!this.isMissingNewsTable(error)) return throwError(() => error);
+          this.databaseSchemaMissingUntil = Date.now() + 60_000;
+          return this.readFromProvider(category, query, offset);
+        }),
+      );
+  }
+
+  private readFromProvider(
+    category: NewsCategory,
+    query?: string,
+    offset = 0,
+    localArea?: string,
+  ): Observable<NewsPage> {
+    const language = this.language.language();
+    const providerQuery = query ?? PROVIDER_FALLBACK_QUERIES[category][language];
+    return this.http
+      .get<ProviderResponse>('/api/news', {
+        params: new HttpParams()
+          .set('query', providerQuery)
+          .set('language', language)
+          .set('offset', String(offset)),
+      })
+      .pipe(
+        map((response) => ({
+          articles: this.mapProviderArticles(response.articles ?? [], category, localArea),
+          hasMore: response.hasMore ?? (response.articles?.length ?? 0) > 0,
+          nextOffset: response.nextOffset ?? offset + (response.articles?.length ?? 0),
+        })),
+      );
+  }
+
+  private mapProviderArticles(
+    articles: ProviderArticle[],
+    category: NewsCategory,
+    localArea?: string,
+  ): NewsArticle[] {
+    return articles.flatMap((article) => {
+      if (typeof article.title !== 'string' || typeof article.url !== 'string') return [];
+
+      let sourceUrl: URL;
+      try {
+        sourceUrl = new URL(article.url);
+      } catch {
+        return [];
+      }
+      if (sourceUrl.protocol !== 'http:' && sourceUrl.protocol !== 'https:') return [];
+
+      const timestamp = this.parseProviderDate(article.seendate);
+      if (!timestamp) return [];
+
+      return [{
+        id: sourceUrl.toString(),
+        headline: article.title,
+        summary: '',
+        category,
+        location: category === 'स्थानीय समाचार' ? localArea ?? 'भदोही' : '',
+        source: article.domain || sourceUrl.hostname,
+        sourceUrl: sourceUrl.toString(),
+        imageUrl: this.safeImageUrl(article.socialimage ?? null),
+        publishedAt: timestamp,
+        language: this.language.language(),
+      }];
+    });
+  }
+
+  private parseProviderDate(value?: string): string | undefined {
+    if (!value) return undefined;
+    const compactDate = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/.exec(value);
+    const dateValue = compactDate
+      ? `${compactDate[1]}-${compactDate[2]}-${compactDate[3]}T${compactDate[4]}:${compactDate[5]}:${compactDate[6]}Z`
+      : value;
+    const timestamp = Date.parse(dateValue);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
+  }
+
+  private isMissingNewsTable(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 404) return false;
+    const body = error.error;
+    return typeof body === 'object' && body !== null && 'code' in body && body.code === 'PGRST205';
+  }
+
+  getByCategory(category: NewsCategory): Observable<NewsArticle[]> {
+    return this.read(category).pipe(map((page) => page.articles));
+  }
+
+  getByCategoryPage(
+    category: NewsCategory,
+    offset = 0,
+    localArea?: LocalNewsArea | null,
+  ): Observable<NewsPage> {
+    if (category === 'स्थानीय समाचार' && localArea) {
+      return this.readFromProvider(
+        category,
+        this.localAreaQuery(localArea),
+        offset,
+        localArea.district,
+      );
+    }
+    return this.read(category, undefined, offset);
+  }
+
+  private localAreaQuery(area: LocalNewsArea): string {
+    const district = area.district.replace(/["\\]/g, ' ').trim();
+    const state = area.state.replace(/["\\]/g, ' ').trim();
+    return this.language.language() === 'hi'
+      ? `"${district}" ${state} समाचार OR "${district}" ${state} खबर`
+      : `"${district}" ${state} district news OR "${district}" local news`;
+  }
+
+  search(query = 'भदोही'): Observable<NewsArticle[]> {
+    return this.read('सभी', query).pipe(map((page) => page.articles));
+  }
+
+  userFacingError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error;
+      const code =
+        typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
+
+      if (error.status === 404 && code === 'PGRST205') {
+        return this.language.t(
+          'समाचार डेटाबेस तैयार नहीं है। Supabase माइग्रेशन लागू करें।',
+          'The news database is not set up yet. Apply the Supabase migrations.',
+        );
+      }
+      if (error.status === 401 || error.status === 403) {
+        return this.language.t(
+          'समाचार सेवा की अनुमति जाँचें।',
+          'Check the Supabase API key and database permissions.',
+        );
+      }
+      if (error.status === 429) {
+        return this.language.t(
+          'समाचार सेवा पर अधिक अनुरोध हैं। थोड़ी देर बाद फिर प्रयास करें।',
+          'The news service is busy. Please retry shortly.',
+        );
+      }
+      if (error.status === 0) {
+        return this.language.t(
+          'इंटरनेट उपलब्ध नहीं है। सहेजी खबरें दिख रही हों तो बाद में फिर प्रयास करें।',
+          'You appear to be offline. If saved news is shown, retry when connected.',
+        );
+      }
+    }
+
+    return this.language.t(
+      'अपडेट उपलब्ध नहीं। कृपया थोड़ी देर बाद फिर प्रयास करें।',
+      'News could not be updated. Please retry shortly.',
+    );
+  }
+
+  cacheKey(category: NewsCategory, localArea?: LocalNewsArea | null): string {
+    const areaKey =
+      category === 'स्थानीय समाचार' && localArea
+        ? `:${encodeURIComponent(`${localArea.district}|${localArea.state}`)}`
+        : '';
+    return `newsgpt-feed-v4:${this.language.language()}:${category}${areaKey}`;
+  }
+
+  cached(category: NewsCategory, localArea?: LocalNewsArea | null): NewsArticle[] {
+    return this.readCachedFeed(category, localArea)?.articles ?? [];
+  }
+
+  cachedAt(category: NewsCategory, localArea?: LocalNewsArea | null): Date | null {
+    const cache = this.readCachedFeed(category, localArea);
+    return cache ? new Date(cache.savedAt) : null;
+  }
+
+  private readCachedFeed(
+    category: NewsCategory,
+    localArea?: LocalNewsArea | null,
+  ): { savedAt: number; articles: NewsArticle[] } | null {
+    try {
+      const cached: unknown = JSON.parse(
+        localStorage.getItem(this.cacheKey(category, localArea)) ?? 'null',
+      );
+      if (
+        typeof cached !== 'object' ||
+        cached === null ||
+        !('savedAt' in cached) ||
+        typeof cached.savedAt !== 'number' ||
+        !('articles' in cached) ||
+        !Array.isArray(cached.articles)
+      ) {
+        return null;
+      }
+
+      const age = Date.now() - cached.savedAt;
+      if (age < 0 || age > FEED_CACHE_MAX_AGE_MS) return null;
+      return {
+        savedAt: cached.savedAt,
+        articles: cached.articles.filter((article): article is NewsArticle =>
+          this.isNewsArticle(article),
+        ),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  save(
+    category: NewsCategory,
+    articles: NewsArticle[],
+    localArea?: LocalNewsArea | null,
+  ): void {
+    try {
+      localStorage.setItem(
+        this.cacheKey(category, localArea),
+        JSON.stringify({ savedAt: Date.now(), articles }),
+      );
+    } catch {
+      // The live feed continues to work when local storage is unavailable or full.
+    }
+  }
+
+  private safeImageUrl(value: string | null): string | undefined {
+    if (!value) return undefined;
+    try {
+      const url = new URL(value);
+      return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private isNewsArticle(value: unknown): value is NewsArticle {
+    if (typeof value !== 'object' || value === null) return false;
+    const article = value as Partial<NewsArticle>;
+    return (
+      typeof article.id === 'string' &&
+      typeof article.headline === 'string' &&
+      typeof article.sourceUrl === 'string' &&
+      (article.language === 'hi' || article.language === 'en')
+    );
+  }
 }

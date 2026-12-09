@@ -11,17 +11,27 @@ import { getNewsFromProvider } from './server/news-proxy.mjs';
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
-const angularApp = new AngularNodeAppEngine();
+const angularApp = new AngularNodeAppEngine({
+  allowedHosts: ['192.168.31.68', 'localhost'],
+});
 
 app.get('/api/news', async (req, res, next) => {
   const query = req.query['query'];
-  if (typeof query !== 'string') {
-    res.status(400).json({ error: 'A single query parameter is required.' });
+  const language = req.query['language'] ?? 'hi';
+  const rawOffset = req.query['offset'] ?? '0';
+  const offset = typeof rawOffset === 'string' ? Number(rawOffset) : Number.NaN;
+  if (
+    typeof query !== 'string' ||
+    (language !== 'hi' && language !== 'en') ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0
+  ) {
+    res.status(400).json({ error: 'A query, language, and valid offset are required.' });
     return;
   }
 
   try {
-    const result = await getNewsFromProvider(query);
+    const result = await getNewsFromProvider(query, language, offset);
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.status(result.status).json(result.body);
   } catch (error) {

@@ -14,7 +14,7 @@
     <section class="results">
       @for (article of articles(); track article.id) {
         <a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
-          <span>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy' }}</span>
+          <span>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy':'+0530':(lang.language()==='hi'?'hi-IN':'en-IN') }}</span>
           <h2>{{ article.headline }}</h2>
         </a>
       }

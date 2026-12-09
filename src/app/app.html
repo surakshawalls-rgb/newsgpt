@@ -1,7 +1,113 @@
 @if (lang.ready() && !lang.selected()) {
-<section class="language-screen"><h1>NewsGPT</h1><p>अपनी भाषा चुनें / Choose your language</p><button (click)="lang.choose('hi')">हिन्दी</button><button (click)="lang.choose('en')">English</button></section>
-} @else if (lang.ready()) {
-<header class="topbar"><a class="brand" routerLink="/"><span class="brand-mark">N</span>{{lang.t('न्यूज़ जीपीटी','NewsGPT')}}</a><nav class="desktop-nav"><a routerLink="/">{{lang.t('होम','Home')}}</a><a routerLink="/search">{{lang.t('खोज','Search')}}</a></nav><button class="location-button" (click)="lang.choose(lang.language()==='hi'?'en':'hi')">{{lang.t('English','हिन्दी')}}</button></header>
-<router-outlet />
-<nav class="mobile-nav"><a routerLink="/">⌂<small>{{lang.t('होम','Home')}}</small></a><a routerLink="/search">⌕<small>{{lang.t('खोज','Search')}}</small></a></nav>
-} @else { <p class="language-screen">NewsGPT…</p> }
+  <section class="language-screen">
+    <h1>NewsGPT</h1>
+    <p>अपनी भाषा चुनें / Choose your language</p>
+    <button (click)="chooseLanguage('hi')">हिन्दी</button>
+    <button (click)="chooseLanguage('en')">English</button>
+  </section>
+} @else if (lang.ready() && lang.selected() && location.ready() && location.promptVisible()) {
+  <section class="language-screen location-screen" aria-labelledby="location-title">
+    <p class="eyebrow">{{ lang.t('आपकी निजता आपके नियंत्रण में', 'YOUR CHOICE, YOUR PRIVACY') }}</p>
+    <h1 id="location-title">
+      {{ lang.t('स्थानीय खबरों के लिए स्थान चुनें', 'Choose a location for local news') }}
+    </h1>
+    <p class="location-description">
+      {{
+        lang.t(
+          'अनुमति देने पर हम आपका जिला पहचानकर उसी क्षेत्र की स्थानीय खबरें दिखाएंगे।',
+          'With your permission, we will identify your district and show local news from that area.'
+        )
+      }}
+    </p>
+    <p class="location-disclosure">
+      {{
+        lang.t(
+          'जिला पहचानने के लिए सटीक निर्देशांक OpenStreetMap को भेजे जाएंगे, लेकिन सहेजे नहीं जाएंगे। चुना गया जिला और आपकी अनुमति इस डिवाइस पर सहेजी जाएगी।',
+          'Precise coordinates are sent to OpenStreetMap to identify your district, but are not stored. Your chosen district and consent are saved on this device.'
+        )
+      }}
+    </p>
+    @if (location.area(); as area) {
+      <p class="current-location">
+        {{ lang.t('मौजूदा जिला:', 'Current district:') }} <strong>{{ area.district }}</strong>
+        @if (area.state) {
+          , {{ area.state }}
+        }
+      </p>
+    }
+    @if (location.status() === 'locating') {
+      <p class="location-progress" role="status">
+        {{ lang.t('आपका स्थान पता लगाया जा रहा है…', 'Getting your location…') }}
+      </p>
+    } @else if (location.status() === 'resolving') {
+      <p class="location-progress" role="status">
+        {{ lang.t('आपका जिला खोजा जा रहा है…', 'Looking up your district…') }}
+      </p>
+    }
+    @if (location.error()) {
+      <p class="location-error" role="alert">{{ location.error() }}</p>
+    }
+    @if (location.status() !== 'locating' && location.status() !== 'resolving') {
+      <button type="button" (click)="location.requestLocation()">
+        {{
+          location.status() === 'error'
+            ? lang.t('फिर से प्रयास करें', 'Try again')
+            : lang.t('मेरा स्थान उपयोग करें', 'Use my location')
+        }}
+      </button>
+      @if (location.area()) {
+        <button class="location-secondary" type="button" (click)="location.keepCurrentArea()">
+          {{ lang.t('मौजूदा जिला जारी रखें', 'Keep current district') }}
+        </button>
+      } @else {
+        <button class="location-secondary" type="button" (click)="location.skipLocation()">
+          {{ lang.t('अभी नहीं — भदोही की खबरें दिखाएं', 'Not now — show Bhadohi news') }}
+        </button>
+      }
+    }
+    <a
+      class="location-attribution"
+      href="https://www.openstreetmap.org/copyright"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {{ lang.t('स्थान खोज: OpenStreetMap contributors', 'Location lookup: OpenStreetMap contributors') }}
+    </a>
+  </section>
+} @else if (lang.ready() && lang.selected() && location.ready()) {
+  <header class="topbar">
+    <a class="brand" routerLink="/">
+      <span class="brand-mark">N</span>{{ lang.t('न्यूज़ जीपीटी', 'NewsGPT') }}
+    </a>
+    <nav class="desktop-nav">
+      <a routerLink="/">{{ lang.t('होम', 'Home') }}</a>
+      <a routerLink="/search">{{ lang.t('खोज', 'Search') }}</a>
+      <a routerLink="/saved">{{ lang.t('सहेजी खबरें', 'Saved news') }}</a>
+    </nav>
+    <button
+      class="location-button"
+      type="button"
+      [attr.aria-label]="lang.t('स्थानीय समाचार का जिला बदलें', 'Change local news district')"
+      (click)="location.openPrompt()"
+    >
+      <span aria-hidden="true">⌖</span>
+      <span class="location-name">{{ location.area()?.district ?? lang.t('भदोही', 'Bhadohi') }}</span>
+    </button>
+    <button
+      class="language-button"
+      type="button"
+      [attr.aria-label]="lang.language() === 'hi' ? 'वर्तमान भाषा हिन्दी, English पर जाएं' : 'Current language English, switch to Hindi'"
+      (click)="lang.choose(lang.language() === 'hi' ? 'en' : 'hi')"
+    >
+      {{ lang.language() === 'hi' ? 'हिन्दी → English' : 'English → हिन्दी' }}
+    </button>
+  </header>
+  <router-outlet />
+  <nav class="mobile-nav">
+    <a routerLink="/">⌂<small>{{ lang.t('होम', 'Home') }}</small></a>
+    <a routerLink="/search">⌕<small>{{ lang.t('खोज', 'Search') }}</small></a>
+    <a routerLink="/saved">☆<small>{{ lang.t('सहेजी', 'Saved') }}</small></a>
+  </nav>
+} @else {
+  <p class="language-screen">NewsGPT…</p>
+}

@@ -12,9 +12,9 @@ export const routes: Routes = [
       import('./features/search/search.component').then((m) => m.SearchComponent),
   },
   {
-    path: 'admin',
+    path: 'saved',
     loadComponent: () =>
-      import('./features/admin/admin.component').then((m) => m.AdminComponent),
+      import('./features/saved/saved.component').then((m) => m.SavedComponent),
   },
   { path: '**', redirectTo: '' },
 ];

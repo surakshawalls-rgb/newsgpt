@@ -37,19 +37,22 @@ Project reference: `yfairppdoxbgkpvspbep`
 supabase login
 supabase link --project-ref yfairppdoxbgkpvspbep
 supabase db push
-supabase functions deploy fetch-gdelt
+supabase functions deploy fetch-gdelt --no-verify-jwt
+supabase functions deploy send-news-push --no-verify-jwt
 ```
 
-Review `supabase/migrations/202612050001_initial_schema.sql` before applying it. Store privileged service credentials only in Supabase secrets; never in Angular or the Android project.
+Review all migrations before applying them. The initial migration creates the schema; later migrations add feed indexes, notification retry metadata and additional topics. Never run migrations or schedules against production without reviewing them. Store the service-role key, job secret and Firebase service account only in Supabase secrets.
+
+The ingestion function imports attributed Google News RSS headlines and creates drafts by default. Set `NEWS_AUTO_PUBLISH=true` only after confirming publisher rights and an editorial policy. Configure `NEWS_JOB_SECRET` in Supabase secrets and store the matching value and project URL in Vault as `news_job_secret` and `news_project_url`.
+
+Seed and review both Hindi and English topics before enabling `supabase/setup/schedule.sql`. The ingestion schedule rotates through 14 topics approximately every 70 minutes. Push scheduling is deliberately separate in `supabase/setup/schedule-push.sql`; do not enable it until Firebase, device subscriptions and editorial approval are ready.
 
 ## News ingestion
 
-News requests go through the same-origin `/api/news` endpoint to avoid browser CORS errors. GDELT is the primary keyless provider; if it is rate-limited or unavailable, the server falls back to Google News RSS. Successful responses are cached for five minutes and provider requests are paced. The feeds provide headlines and publisher links, not full authorized articles; preserve publisher attribution.
+The application reads published rows from Supabase. If PostgREST reports PGRST205 because `news_articles` is missing, it temporarily falls back to the same-origin `/api/news` provider, using language- and category-specific searches. This fallback is not persisted; the Supabase migrations are still required for database-backed feeds. `fetch-gdelt` is a legacy function name: scheduled ingestion currently uses Google News RSS and stores attributed headlines, publisher links and optional images. It does not fabricate article summaries or fetch full article text.
 
-`npm start` launches the Angular dev server and its local news proxy. The production `/api/news` handler is provided for Vercel deployments.
-
-The home-page category tabs run separate GDELT searches for Bhadohi, Uttar Pradesh, India-wide news, and topic areas such as politics, education, jobs, business, agriculture, health, and sports. Search results link to the original publisher.
+The feed shows available results rather than forcing every topic to 30 stories. It reads up to 80 published rows from Supabase and reveals 12 cards at a time. Device localStorage provides cache-first startup for up to 24 hours, while the app refreshes every 60 seconds when visible and online. The same-origin provider proxy caches successful results for five minutes and can serve last-known results for up to 24 hours after expiry during provider outages or rate limits. Provider fallback results are not written to Supabase; durable storage requires the migrations, Edge Function secrets and scheduled ingestion described above.
 
 ## Deployment
 
-`vercel.json` is prepared for a production web build. Configure the final domain, environment variables, AdSense, legal pages, Firebase, and notification credentials before deployment.
+`vercel.json` is prepared for a production web build. Configure the final domain, Firebase, notification credentials, legal pages and consent controls before deployment. Android push notifications, web push, advertisements, authenticated admin tools, and a physical-device test still require their respective credentials, integrations and approvals.

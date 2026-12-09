@@ -1,9 +1,259 @@
-<main class="page"><div class="toolbar"><button (click)="topics.set(!topics())">☰ {{lang.t('विषय','Topics')}}</button><strong>{{label(activeCategory())}}</strong><button (click)="reload()" [disabled]="loading()">↻ {{lang.t('ताज़ा करें','Refresh')}}</button></div>
-@if(topics()){<section class="topics"><h2>{{lang.t('अपनी पसंद की खबरें','Explore topics')}}</h2><div class="topic-grid">@for(c of categories;track c){<button (click)="selectCategory(c)" [class.active]="c===activeCategory()">{{label(c)}}</button>}</div></section>}
-@if(error()){<p role="status" class="notice">{{error()}} <button (click)="reload()">{{lang.t('पुनः प्रयास','Retry')}}</button></p>}
-@if(article();as a){<article class="reader" (pointerdown)="down($event)" (pointerup)="up($event)" (pointercancel)="cancel()">
-@if(a.imageUrl && !broken().includes(a.id)){<img [src]="a.imageUrl" [alt]="a.headline" draggable="false" (error)="imageFailed(a.id)" />}
-<div class="body"><div class="meta">{{label(a.category)}} · {{a.publishedAt | date:'dd MMM, HH:mm'}}</div><h1>{{a.headline}}</h1>@if(a.summary){<p>{{a.summary}}</p>}<p class="source">{{a.source}}</p><div class="toolbar"><button (click)="share(a)">{{lang.t('साझा करें','Share')}}</button><button (click)="openSource(a)">{{lang.t('पूरी खबर','Read source')}} ↗</button></div></div></article>
-<div class="toolbar"><button (click)="move(-1)" [disabled]="index()===0">↑ {{lang.t('पिछली','Previous')}}</button><span>{{index()+1}} / {{articles().length}}</span><button (click)="move(1)" [disabled]="index()>=articles().length-1">↓ {{lang.t('अगली','Next')}}</button></div>
-} @else if(loading()){<section class="notice" role="status">{{lang.t('खबरें लोड हो रही हैं…','Loading news…')}}</section>} @else {<section class="notice">{{lang.t('अभी कोई खबर नहीं है।','No news available yet.')}}</section>}
+<main class="page">
+  <section class="feed-heading">
+    <div class="heading-copy">
+      <p class="eyebrow">{{ lang.t('आज की सुर्खियां', 'YOUR DAILY BRIEFING') }}</p>
+      <h1>{{ label(activeCategory()) }}</h1>
+      <p class="subtitle">
+        {{ lang.t('भरोसेमंद स्रोतों से ताज़ा खबरें', 'Fresh stories from trusted sources') }}
+        @if (activeCategory() === 'स्थानीय समाचार' && location.area(); as area) {
+          · {{ area.district }}{{ area.state ? ', ' + area.state : '' }}
+        }
+      </p>
+    </div>
+    <div class="heading-actions">
+      <span class="updated-label connection-label" role="status">
+        <span class="status-dot" [class.is-loading]="!isOnline()"></span>
+        @if (isOnline()) {
+          {{ lang.t('इंटरनेट उपलब्ध', 'Online') }}
+        } @else if (articles().length > 0) {
+          {{ lang.t('ऑफ़लाइन · सहेजी खबरें दिख रही हैं', 'Offline · showing saved news') }}
+        } @else {
+          {{ lang.t('ऑफ़लाइन', 'Offline') }}
+        }
+      </span>
+      @if (lastUpdated(); as updatedAt) {
+        <span class="updated-label">
+          <span class="status-dot"></span>
+          {{ lang.t('अपडेट', 'Updated') }}
+          {{ updatedAt | date: 'shortTime':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
+        </span>
+      } @else if (refreshing()) {
+        <span class="updated-label">
+          <span class="status-dot is-loading"></span>
+          {{ lang.t('ताज़ा कर रहे हैं', 'Refreshing') }}
+        </span>
+      }
+      <button
+        class="refresh-button"
+        type="button"
+        (click)="reload(true)"
+        [disabled]="loading() || refreshing()"
+        [attr.aria-label]="lang.t('खबरें ताज़ा करें', 'Refresh news')"
+      >
+        <span aria-hidden="true">↻</span>
+        {{ lang.t('ताज़ा करें', 'Refresh') }}
+      </button>
+    </div>
+  </section>
+
+  <nav class="category-strip" [attr.aria-label]="lang.t('समाचार श्रेणियां', 'News categories')">
+    @for (category of categories; track category) {
+      <button
+        class="category-chip"
+        type="button"
+        [class.active]="category === activeCategory()"
+        [attr.aria-pressed]="category === activeCategory()"
+        (click)="selectCategory(category)"
+      >
+        {{ label(category) }}
+      </button>
+    }
+    <button
+      class="personalize-button"
+      type="button"
+      [attr.aria-expanded]="topics()"
+      (click)="topics.set(!topics())"
+    >
+      <span aria-hidden="true">⚙</span>
+      {{ lang.t('पसंद', 'Personalize') }}
+    </button>
+  </nav>
+
+  @if (topics()) {
+    <section class="topics-panel">
+      <div class="topics-heading">
+        <div>
+          <h2>{{ lang.t('अपनी पसंद के विषय', 'Prioritize topics') }}</h2>
+          <p>{{ lang.t('★ दबाकर अपनी पसंद की खबरें ऊपर रखें।', 'Use ★ to move preferred topics up in All.') }}</p>
+        </div>
+        <button
+          class="close-topics"
+          type="button"
+          [attr.aria-label]="lang.t('बंद करें', 'Close')"
+          (click)="topics.set(false)"
+        >
+          ×
+        </button>
+      </div>
+      <div class="topic-grid">
+        @for (category of categories; track category) {
+          @if (category !== 'सभी') {
+            <div class="topic-option">
+              <button
+                class="topic-select"
+                type="button"
+                (click)="selectCategory(category)"
+                [class.active]="category === activeCategory()"
+              >
+                {{ label(category) }}
+              </button>
+              <button
+                class="topic-preference"
+                type="button"
+                [class.preferred]="preferences.isPreferred(category)"
+                [attr.aria-pressed]="preferences.isPreferred(category)"
+                [attr.aria-label]="lang.t(label(category) + ' को प्राथमिकता दें', 'Prioritize ' + label(category))"
+                (click)="togglePreference(category)"
+              >
+                {{ preferences.isPreferred(category) ? '★' : '☆' }}
+              </button>
+            </div>
+          }
+        }
+      </div>
+    </section>
+  }
+
+  @if (error()) {
+    <div class="error-banner" role="status">
+      <span>{{ error() }}</span>
+      <button type="button" (click)="retryMore() ? loadMore() : reload(true)">
+        {{ lang.t('पुनः प्रयास', 'Retry') }}
+      </button>
+    </div>
+  }
+
+  @if (loading()) {
+    <section class="story-grid" [attr.aria-label]="lang.t('खबरें लोड हो रही हैं', 'Loading news')">
+      @for (card of skeletonCards; track card) {
+        <div class="story-card skeleton-card" aria-hidden="true">
+          <div class="skeleton-image"></div>
+          <div class="skeleton-copy">
+            <span class="skeleton-line short"></span>
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line medium"></span>
+          </div>
+        </div>
+      }
+    </section>
+  } @else if (displayArticles().length > 0) {
+    <section class="feed-results" aria-live="polite">
+      <div class="results-heading">
+        <p>
+          <strong>{{ displayArticles().length }}</strong>
+          {{ lang.t('खबरें उपलब्ध', 'stories available') }}
+        </p>
+        @if (refreshing()) {
+          <span class="refreshing-note">{{ lang.t('ताज़ा खबरें खोज रहे हैं…', 'Checking for updates…') }}</span>
+        }
+      </div>
+
+      @if (currentArticle(); as article) {
+        <section class="story-carousel" [attr.aria-label]="lang.t('खबरें स्वाइप करें', 'Browse stories')">
+          <div class="carousel-stage" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+            <article class="story-card" aria-live="polite">
+              @if (article.imageUrl) {
+                <a
+                  class="story-image-link"
+                  [href]="article.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  [attr.aria-label]="lang.t('पूरी खबर पढ़ें: ', 'Read full story: ') + article.headline"
+                >
+                    <img [src]="article.imageUrl" [alt]="article.headline" loading="eager" decoding="async" />
+                </a>
+                } @else {
+                  <div
+                    class="story-image-placeholder"
+                    role="img"
+                    [attr.aria-label]="lang.t('समाचार चित्र: ', 'News illustration: ') + label(article.category)"
+                  >
+                    <span class="placeholder-icon" aria-hidden="true">📰</span>
+                    <span class="placeholder-category">{{ label(article.category) }}</span>
+                  </div>
+              }
+              <div class="story-content">
+                <div class="story-meta">
+                  <span class="story-category">{{ label(article.category) }}</span>
+                  <time [attr.datetime]="article.publishedAt">
+                    {{ article.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
+                  </time>
+                </div>
+                <h2>
+                  <a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
+                    {{ article.headline }}
+                  </a>
+                </h2>
+                @if (article.summary) {
+                  <p class="story-summary">{{ article.summary }}</p>
+                }
+                <div class="story-footer">
+                  <span class="story-source">{{ article.source }}</span>
+                  <div class="story-actions">
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="bookmarks.has(article.id)"
+                      [attr.aria-label]="bookmarks.has(article.id) ? lang.t('सहेजा गया', 'Saved') : lang.t('खबर सहेजें', 'Save story')"
+                      (click)="bookmarks.toggle(article)"
+                    >
+                      {{ bookmarks.has(article.id) ? '★' : '☆' }}
+                    </button>
+                    <button
+                      type="button"
+                      [attr.aria-label]="lang.t('खबर साझा करें', 'Share story')"
+                      (click)="share(article)"
+                    >
+                      ↗
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="carousel-controls">
+            <button
+              class="refresh-button carousel-button"
+              type="button"
+              [disabled]="currentIndex() === 0"
+              [attr.aria-label]="lang.t('पिछली खबर', 'Previous story')"
+              (click)="previousArticle()"
+            >
+              <span aria-hidden="true">←</span>
+              {{ lang.t('पिछली', 'Previous') }}
+            </button>
+            <span class="carousel-position" aria-live="polite">
+              {{ currentIndex() + 1 }} / {{ displayArticles().length }}
+            </span>
+            <button
+              class="refresh-button carousel-button"
+              type="button"
+              [disabled]="loadingMore() || (currentIndex() === displayArticles().length - 1 && !hasMore())"
+              [attr.aria-label]="lang.t('अगली खबर', 'Next story')"
+              (click)="nextArticle()"
+            >
+              {{ lang.t('अगली', 'Next') }}
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          @if (loadingMore()) {
+            <p class="refreshing-note" role="status">
+              {{ lang.t('और खबरें ला रहे हैं…', 'Loading more stories…') }}
+            </p>
+          }
+          <p class="swipe-hint">{{ lang.t('अगली या पिछली खबर के लिए स्वाइप करें', 'Swipe to see the next or previous story') }}</p>
+        </section>
+      }
+    </section>
+  } @else {
+    <section class="empty-state">
+      <span class="empty-icon" aria-hidden="true">📰</span>
+      <h2>{{ lang.t('अभी कोई खबर नहीं मिली', 'No stories found') }}</h2>
+      <p>{{ lang.t('इस विषय के लिए नई खबरें उपलब्ध होते ही यहां दिखेंगी।', 'New stories for this topic will appear here when available.') }}</p>
+      <button class="refresh-button" type="button" (click)="reload(true)">
+        {{ lang.t('फिर से जांचें', 'Check again') }}
+      </button>
+    </section>
+  }
 </main>

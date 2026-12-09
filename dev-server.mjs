@@ -6,12 +6,20 @@ import { getNewsFromProvider } from './src/server/news-proxy.mjs';
 const api = express();
 api.get('/api/news', async (request, response) => {
   const query = request.query['query'];
-  if (typeof query !== 'string') {
-    response.status(400).json({ error: 'A single query parameter is required.' });
+  const language = request.query['language'] ?? 'hi';
+  const rawOffset = request.query['offset'] ?? '0';
+  const offset = typeof rawOffset === 'string' ? Number(rawOffset) : Number.NaN;
+  if (
+    typeof query !== 'string' ||
+    (language !== 'hi' && language !== 'en') ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0
+  ) {
+    response.status(400).json({ error: 'A query, language, and valid offset are required.' });
     return;
   }
 
-  const result = await getNewsFromProvider(query);
+  const result = await getNewsFromProvider(query, language, offset);
   response.setHeader('Cache-Control', 'public, max-age=60');
   response.status(result.status).json(result.body);
 });

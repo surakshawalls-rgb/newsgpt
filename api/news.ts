@@ -13,13 +13,20 @@ export default async function handler(
 
   const url = new URL(request.url ?? '/', 'http://localhost');
   const query = url.searchParams.get('query');
-  if (!query) {
+  const language = url.searchParams.get('language') ?? 'hi';
+  const offset = Number(url.searchParams.get('offset') ?? 0);
+  if (
+    !query ||
+    (language !== 'hi' && language !== 'en') ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0
+  ) {
     response.writeHead(400, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ error: 'A query parameter is required.' }));
+    response.end(JSON.stringify({ error: 'A query, language, and valid offset are required.' }));
     return;
   }
 
-  const result = await getNewsFromProvider(query);
+  const result = await getNewsFromProvider(query, language, offset);
   response.writeHead(result.status, {
     'Cache-Control': 'public, max-age=60',
     'Content-Type': 'application/json',

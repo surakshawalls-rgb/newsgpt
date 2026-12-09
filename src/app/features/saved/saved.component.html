@@ -1,0 +1,32 @@
+<main class="saved-page">
+  <header>
+    <h1>{{ language.t('सहेजी गई खबरें', 'Saved news') }}</h1>
+    <a routerLink="/">{{ language.t('फ़ीड पर लौटें', 'Back to feed') }}</a>
+  </header>
+  @if (articles().length === 0) {
+    <p class="empty">{{ language.t('इस भाषा में कोई खबर सहेजी नहीं गई।', 'No saved news in this language yet.') }}</p>
+  } @else {
+    <section class="saved-list">
+      @for (article of articles(); track article.id) {
+        <article>
+          @if (article.imageUrl) {
+            <img [src]="article.imageUrl" [alt]="article.headline" loading="lazy" />
+          }
+          <div>
+            <p>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy':'+0530':(language.language()==='hi'?'hi-IN':'en-IN') }}</p>
+            <h2>{{ article.headline }}</h2>
+            @if (article.summary) { <p>{{ article.summary }}</p> }
+            <div class="actions">
+              <button type="button" (click)="openSource(article.sourceUrl)">
+                {{ language.t('पूरी खबर', 'Read source') }} ↗
+              </button>
+              <button type="button" (click)="bookmarks.toggle(article)">
+                {{ language.t('हटाएं', 'Remove') }}
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </section>
+  }
+</main>
