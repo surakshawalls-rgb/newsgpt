@@ -92,9 +92,14 @@ export class NewsService {
   private readonly headers = new HttpHeaders({ apikey: appConfig.supabasePublishableKey });
   private databaseSchemaMissingUntil = 0;
 
-  private read(category: NewsCategory, query?: string, offset = 0): Observable<NewsPage> {
+  private read(
+    category: NewsCategory,
+    query?: string,
+    offset = 0,
+    fresh = false,
+  ): Observable<NewsPage> {
     if (this.databaseSchemaMissingUntil > Date.now()) {
-      return this.readFromProvider(category, query, offset);
+      return this.readFromProvider(category, query, offset, undefined, fresh);
     }
 
     const topic = TOPIC_KEYS[NEWS_CATEGORIES.indexOf(category)];
@@ -163,7 +168,7 @@ export class NewsService {
         catchError((error: unknown) => {
           if (!this.isMissingNewsTable(error)) return throwError(() => error);
           this.databaseSchemaMissingUntil = Date.now() + 60_000;
-          return this.readFromProvider(category, query, offset);
+          return this.readFromProvider(category, query, offset, undefined, fresh);
         }),
       );
   }
@@ -173,16 +178,18 @@ export class NewsService {
     query?: string,
     offset = 0,
     localArea?: string,
+    fresh = false,
   ): Observable<NewsPage> {
     const language = this.language.language();
     const providerQuery = query ?? PROVIDER_FALLBACK_QUERIES[category][language];
+    let params = new HttpParams()
+      .set('query', providerQuery)
+      .set('language', language)
+      .set('offset', String(offset));
+    if (fresh) params = params.set('fresh', '1');
+
     return this.http
-      .get<ProviderResponse>('/api/news', {
-        params: new HttpParams()
-          .set('query', providerQuery)
-          .set('language', language)
-          .set('offset', String(offset)),
-      })
+      .get<ProviderResponse>('/api/news', { params })
       .pipe(
         map((response) => ({
           articles: this.mapProviderArticles(response.articles ?? [], category, localArea),
@@ -250,6 +257,7 @@ export class NewsService {
     category: NewsCategory,
     offset = 0,
     localArea?: LocalNewsArea | null,
+    fresh = false,
   ): Observable<NewsPage> {
     if (category === 'स्थानीय समाचार' && localArea) {
       return this.readFromProvider(
@@ -257,9 +265,10 @@ export class NewsService {
         this.localAreaQuery(localArea),
         offset,
         localArea.district,
+        fresh,
       );
     }
-    return this.read(category, undefined, offset);
+    return this.read(category, undefined, offset, fresh);
   }
 
   private localAreaQuery(area: LocalNewsArea): string {

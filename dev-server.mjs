@@ -19,7 +19,12 @@ api.get('/api/news', async (request, response) => {
     return;
   }
 
-  const result = await getNewsFromProvider(query, language, offset);
+  const result = await getNewsFromProvider(
+    query,
+    language,
+    offset,
+    request.query['fresh'] === '1',
+  );
   response.setHeader('Cache-Control', 'public, max-age=60');
   response.status(result.status).json(result.body);
 });

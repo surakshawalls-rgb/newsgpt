@@ -26,7 +26,12 @@ export default async function handler(
     return;
   }
 
-  const result = await getNewsFromProvider(query, language, offset);
+  const result = await getNewsFromProvider(
+    query,
+    language,
+    offset,
+    url.searchParams.get('fresh') === '1',
+  );
   response.writeHead(result.status, {
     'Cache-Control': 'public, max-age=60',
     'Content-Type': 'application/json',

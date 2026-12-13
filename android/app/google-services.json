@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "11788427617",
+    "project_id": "newsgpt-68d55",
+    "storage_bucket": "newsgpt-68d55.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:11788427617:android:f34fa8021b4ab35a302520",
+        "android_client_info": {
+          "package_name": "com.newsgpt.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrSuYTmk9Q-oM5RFFkpvfU0TLijLtzU-8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

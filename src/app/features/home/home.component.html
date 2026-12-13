@@ -123,6 +123,8 @@
     </div>
   }
 
+  <app-trending [articles]="articles()" [topic]="label(activeCategory())" />
+
   @if (loading()) {
     <section class="story-grid" [attr.aria-label]="lang.t('खबरें लोड हो रही हैं', 'Loading news')">
       @for (card of skeletonCards; track card) {

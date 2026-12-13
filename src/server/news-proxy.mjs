@@ -3,13 +3,15 @@ const GOOGLE_NEWS_URL = 'https://news.google.com/rss/search';
 const CACHE_DURATION_MS = 5 * 60 * 1000;
 const STALE_CACHE_DURATION_MS = 24 * 60 * 60 * 1000;
 const REQUEST_INTERVAL_MS = 1500;
+// A requested refresh may skip the cache, but not more often than this.
+const MIN_REFRESH_AGE_MS = 60 * 1000;
 const PAGE_SIZE = 100;
 
 const cache = new Map();
 const inFlight = new Map();
 let nextRequestAt = 0;
 
-export function getNewsFromProvider(query, language = 'hi', offset = 0) {
+export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = false) {
   const normalizedQuery = query.trim();
   if (
     !normalizedQuery ||
@@ -24,7 +26,9 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0) {
 
   const cacheKey = `${language}:${normalizedQuery}:${offset}`;
   const cached = cache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
+  const tooOldForRefresh =
+    fresh && cached && Date.now() - (cached.expiresAt - CACHE_DURATION_MS) >= MIN_REFRESH_AGE_MS;
+  if (cached && cached.expiresAt > Date.now() && !tooOldForRefresh) {
     return Promise.resolve({ status: 200, body: cached.body });
   }
 

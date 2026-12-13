@@ -4,6 +4,10 @@ import { JWT } from 'npm:google-auth-library@9';
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 10 * 60 * 1000;
 const STALE_CLAIM_MS = 15 * 60 * 1000;
+// News older than this is no longer worth a notification.
+const MAX_AGE_MS = 6 * 60 * 60 * 1000;
+// Most notifications per language in one run. Set NEWS_PUSH_PER_RUN to change it.
+const DEFAULT_PER_RUN = 20;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
@@ -63,6 +67,19 @@ Deno.serve(async (request) => {
       .lt('attempt_count', MAX_ATTEMPTS);
     if (recoveryError) throw recoveryError;
 
+    const { error: expiredError } = await db
+      .from('notification_queue')
+      .update({
+        status: 'skipped',
+        processed_at: now.toISOString(),
+        last_error: 'Too old to notify.',
+      })
+      .eq('type', 'feed_update')
+      .eq('status', 'scheduled')
+      .lt('created_at', new Date(now.getTime() - MAX_AGE_MS).toISOString());
+    if (expiredError) throw expiredError;
+
+    const perRun = Math.max(1, Number(Deno.env.get('NEWS_PUSH_PER_RUN')) || DEFAULT_PER_RUN);
     const { data: queue, error: queueError } = await db
       .from('notification_queue')
       .select('id,article_id,payload,created_at,attempt_count')
@@ -70,8 +87,8 @@ Deno.serve(async (request) => {
       .eq('status', 'scheduled')
       .lte('scheduled_at', now.toISOString())
       .lt('attempt_count', MAX_ATTEMPTS)
-      .order('created_at', { ascending: false })
-      .limit(100);
+      .order('created_at', { ascending: true })
+      .limit(1000);
     if (queueError) throw queueError;
 
     const auth = new JWT({
@@ -86,70 +103,82 @@ Deno.serve(async (request) => {
     let failed = 0;
     for (const language of ['hi', 'en'] as const) {
       const candidates = (queue ?? []).filter((row) => row.payload?.['language'] === language);
-      const row = candidates[0];
-      if (!row) continue;
+      // Every queued story gets its own notification, oldest first.
+      for (const row of candidates.slice(0, perRun)) {
+        const attemptCount = row.attempt_count + 1;
+        const claimedAt = new Date().toISOString();
+        const { data: claimed, error: claimError } = await db
+          .from('notification_queue')
+          .update({ status: 'sending', attempt_count: attemptCount, claimed_at: claimedAt })
+          .eq('id', row.id)
+          .eq('status', 'scheduled')
+          .select('id');
+        if (claimError) throw claimError;
+        if (!claimed?.length) continue;
 
-      const recentCutoff = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
-      const { data: recent, error: recentError } = await db
-        .from('notification_queue')
-        .select('id')
-        .eq('type', 'feed_update')
-        .eq('status', 'sent')
-        .contains('payload', { language })
-        .gte('scheduled_at', recentCutoff)
-        .limit(1);
-      if (recentError) throw recentError;
-      if (recent?.length) continue;
-
-      const attemptCount = row.attempt_count + 1;
-      const claimedAt = new Date().toISOString();
-      const { data: claimed, error: claimError } = await db
-        .from('notification_queue')
-        .update({ status: 'sending', attempt_count: attemptCount, claimed_at: claimedAt })
-        .eq('id', row.id)
-        .eq('status', 'scheduled')
-        .select('id');
-      if (claimError) throw claimError;
-      if (!claimed?.length) continue;
-
-      const articleId = String(row.article_id);
-      const title = String(row.payload?.['title'] ?? 'NewsGPT').slice(0, 180);
-      let providerResponse: string;
-      try {
-        const response = await fetch(
-          `https://fcm.googleapis.com/v1/projects/${credentials.project_id}/messages:send`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${accessToken.token}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              message: {
-                topic: `news_${language}`,
-                notification: { title: 'NewsGPT', body: title },
-                data: { articleId },
+        const articleId = String(row.article_id);
+        const title = String(row.payload?.['title'] ?? 'NewsGPT').slice(0, 180);
+        let providerResponse: string;
+        try {
+          const response = await fetch(
+            `https://fcm.googleapis.com/v1/projects/${credentials.project_id}/messages:send`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${accessToken.token}`,
+                'Content-Type': 'application/json',
               },
-            }),
-            signal: AbortSignal.timeout(15000),
-          },
-        );
-        providerResponse = await response.text();
-        if (!response.ok) {
-          throw new Error(`FCM returned ${response.status}: ${providerResponse.slice(0, 1000)}`);
+              body: JSON.stringify({
+                message: {
+                  topic: `news_${language}`,
+                  notification: { title: 'NewsGPT', body: title },
+                  data: { articleId },
+                },
+              }),
+              signal: AbortSignal.timeout(15000),
+            },
+          );
+          providerResponse = await response.text();
+          if (!response.ok) {
+            throw new Error(`FCM returned ${response.status}: ${providerResponse.slice(0, 1000)}`);
+          }
+        } catch (error) {
+          const message = String(error).slice(0, 2000);
+          const retryable = attemptCount < MAX_ATTEMPTS;
+          const retryAt = new Date(Date.now() + RETRY_DELAY_MS).toISOString();
+          const { error: updateError } = await db
+            .from('notification_queue')
+            .update({
+              status: retryable ? 'scheduled' : 'failed',
+              scheduled_at: retryable ? retryAt : claimedAt,
+              claimed_at: null,
+              processed_at: retryable ? null : new Date().toISOString(),
+              last_error: message,
+            })
+            .eq('id', row.id)
+            .eq('status', 'sending');
+          if (updateError) throw updateError;
+
+          const { error: logError } = await db.from('notification_logs').insert({
+            queue_id: row.id,
+            status: 'failed',
+            provider_response: { error: message },
+          });
+          if (logError) throw logError;
+          console.error('News notification delivery failed', message);
+          failed++;
+          continue;
         }
-      } catch (error) {
-        const message = String(error).slice(0, 2000);
-        const retryable = attemptCount < MAX_ATTEMPTS;
-        const retryAt = new Date(Date.now() + RETRY_DELAY_MS).toISOString();
+
+        const completedAt = new Date().toISOString();
         const { error: updateError } = await db
           .from('notification_queue')
           .update({
-            status: retryable ? 'scheduled' : 'failed',
-            scheduled_at: retryable ? retryAt : claimedAt,
+            status: 'sent',
+            scheduled_at: completedAt,
             claimed_at: null,
-            processed_at: retryable ? null : new Date().toISOString(),
-            last_error: message,
+            processed_at: completedAt,
+            last_error: null,
           })
           .eq('id', row.id)
           .eq('status', 'sending');
@@ -157,48 +186,12 @@ Deno.serve(async (request) => {
 
         const { error: logError } = await db.from('notification_logs').insert({
           queue_id: row.id,
-          status: 'failed',
-          provider_response: { error: message },
+          status: 'sent',
+          provider_response: { response: providerResponse.slice(0, 2000) },
         });
         if (logError) throw logError;
-        console.error('News notification delivery failed', message);
-        failed++;
-        continue;
-      }
 
-      const completedAt = new Date().toISOString();
-      const { error: updateError } = await db
-        .from('notification_queue')
-        .update({
-          status: 'sent',
-          scheduled_at: completedAt,
-          claimed_at: null,
-          processed_at: completedAt,
-          last_error: null,
-        })
-        .eq('id', row.id)
-        .eq('status', 'sending');
-      if (updateError) throw updateError;
-
-      const { error: logError } = await db.from('notification_logs').insert({
-        queue_id: row.id,
-        status: 'sent',
-        provider_response: { response: providerResponse.slice(0, 2000) },
-      });
-      if (logError) throw logError;
-
-      sent++;
-      if (candidates.length > 1) {
-        const { error: skipError } = await db
-          .from('notification_queue')
-          .update({
-            status: 'skipped',
-            processed_at: completedAt,
-            last_error: 'Superseded by a newer update for the same language.',
-          })
-          .in('id', candidates.slice(1).map((candidate) => candidate.id))
-          .eq('status', 'scheduled');
-        if (skipError) throw skipError;
+        sent++;
       }
     }
 

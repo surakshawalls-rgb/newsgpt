@@ -22,10 +22,11 @@ import { NewsArticle, NEWS_CATEGORIES, NewsCategory } from '../../core/models/ne
 import { BookmarkService } from '../../core/services/bookmark.service';
 import { TopicPreferencesService } from '../../core/services/topic-preferences.service';
 import { LocationService } from '../../core/services/location.service';
+import { TrendingSectionComponent } from './trending-section.component';
 
 @Component({
   selector: 'app-home',
-  imports: [DatePipe],
+  imports: [DatePipe, TrendingSectionComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })

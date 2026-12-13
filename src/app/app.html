@@ -81,6 +81,7 @@
     </a>
     <nav class="desktop-nav">
       <a routerLink="/">{{ lang.t('होम', 'Home') }}</a>
+      <a routerLink="/reels">{{ lang.t('रील्स', 'Reels') }}</a>
       <a routerLink="/search">{{ lang.t('खोज', 'Search') }}</a>
       <a routerLink="/saved">{{ lang.t('सहेजी खबरें', 'Saved news') }}</a>
     </nav>
@@ -105,6 +106,7 @@
   <router-outlet />
   <nav class="mobile-nav">
     <a routerLink="/">⌂<small>{{ lang.t('होम', 'Home') }}</small></a>
+    <a routerLink="/reels">▷<small>{{ lang.t('रील्स', 'Reels') }}</small></a>
     <a routerLink="/search">⌕<small>{{ lang.t('खोज', 'Search') }}</small></a>
     <a routerLink="/saved">☆<small>{{ lang.t('सहेजी', 'Saved') }}</small></a>
   </nav>
