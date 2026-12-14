@@ -5,7 +5,14 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 10 * 60 * 1000;
 const STALE_CLAIM_MS = 15 * 60 * 1000;
 // News older than this is no longer worth a notification.
-const MAX_AGE_MS = 6 * 60 * 60 * 1000;
+// Long enough for alerts held overnight to go out in the morning.
+const MAX_AGE_MS = 10 * 60 * 60 * 1000;
+const TYPES = ['feed_update', 'briefing'];
+// Breaking alerts wait from 10 pm to 7 am India time unless marked urgent.
+const isQuietHour = (date: Date) => {
+  const hour = new Date(date.getTime() + 5.5 * 60 * 60 * 1000).getUTCHours();
+  return hour >= 22 || hour < 7;
+};
 // Most notifications per language in one run. Set NEWS_PUSH_PER_RUN to change it.
 const DEFAULT_PER_RUN = 20;
 
@@ -37,6 +44,11 @@ Deno.serve(async (request) => {
 
   const db = createClient(supabaseUrl, serviceRoleKey);
   try {
+    // Admin switch: while notifications are paused, send nothing at all.
+    const { data: allowed, error: switchError } = await db.rpc('notifications_enabled');
+    if (switchError) throw switchError;
+    if (allowed !== true) return json({ paused: true, sent: 0, failed: 0 });
+
     const now = new Date();
     const staleBefore = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
     const { error: exhaustedError } = await db
@@ -47,7 +59,7 @@ Deno.serve(async (request) => {
         processed_at: now.toISOString(),
         last_error: 'Delivery claim expired after the maximum attempts.',
       })
-      .eq('type', 'feed_update')
+      .in('type', TYPES)
       .eq('status', 'sending')
       .lt('claimed_at', staleBefore)
       .gte('attempt_count', MAX_ATTEMPTS);
@@ -61,7 +73,7 @@ Deno.serve(async (request) => {
         scheduled_at: now.toISOString(),
         last_error: 'Recovered an expired delivery claim.',
       })
-      .eq('type', 'feed_update')
+      .in('type', TYPES)
       .eq('status', 'sending')
       .lt('claimed_at', staleBefore)
       .lt('attempt_count', MAX_ATTEMPTS);
@@ -74,7 +86,7 @@ Deno.serve(async (request) => {
         processed_at: now.toISOString(),
         last_error: 'Too old to notify.',
       })
-      .eq('type', 'feed_update')
+      .in('type', TYPES)
       .eq('status', 'scheduled')
       .lt('created_at', new Date(now.getTime() - MAX_AGE_MS).toISOString());
     if (expiredError) throw expiredError;
@@ -82,8 +94,8 @@ Deno.serve(async (request) => {
     const perRun = Math.max(1, Number(Deno.env.get('NEWS_PUSH_PER_RUN')) || DEFAULT_PER_RUN);
     const { data: queue, error: queueError } = await db
       .from('notification_queue')
-      .select('id,article_id,payload,created_at,attempt_count')
-      .eq('type', 'feed_update')
+      .select('id,type,article_id,payload,created_at,attempt_count')
+      .in('type', TYPES)
       .eq('status', 'scheduled')
       .lte('scheduled_at', now.toISOString())
       .lt('attempt_count', MAX_ATTEMPTS)
@@ -102,7 +114,13 @@ Deno.serve(async (request) => {
     let sent = 0;
     let failed = 0;
     for (const language of ['hi', 'en'] as const) {
-      const candidates = (queue ?? []).filter((row) => row.payload?.['language'] === language);
+      const candidates = (queue ?? []).filter(
+        (row) =>
+          row.payload?.['language'] === language &&
+          (row.type === 'briefing' ||
+            !isQuietHour(now) ||
+            String(row.payload?.['urgent']) === 'true'),
+      );
       // Every queued story gets its own notification, oldest first.
       for (const row of candidates.slice(0, perRun)) {
         const attemptCount = row.attempt_count + 1;
@@ -118,8 +136,21 @@ Deno.serve(async (request) => {
 
         const articleId = String(row.article_id);
         const title = String(row.payload?.['title'] ?? 'NewsGPT').slice(0, 180);
+        const briefing = row.type === 'briefing';
+        const heading = briefing
+          ? String(row.payload?.['heading'])
+          : language === 'hi'
+            ? 'ब्रेकिंग न्यूज़'
+            : 'Breaking news';
         let providerResponse: string;
         try {
+          // The app needs these to show the tapped story.
+          const { data: article, error: articleError } = await db
+            .from('news_articles')
+            .select('canonical_url,original_source_url,feed_source,original_published_at')
+            .eq('id', row.article_id)
+            .single();
+          if (articleError) throw articleError;
           const response = await fetch(
             `https://fcm.googleapis.com/v1/projects/${credentials.project_id}/messages:send`,
             {
@@ -130,9 +161,15 @@ Deno.serve(async (request) => {
               },
               body: JSON.stringify({
                 message: {
-                  topic: `news_${language}`,
-                  notification: { title: 'NewsGPT', body: title },
-                  data: { articleId },
+                  topic: `${briefing ? 'brief' : 'news'}_${language}`,
+                  notification: { title: heading, body: title },
+                  data: {
+                    articleId,
+                    headline: title,
+                    url: String(article.canonical_url ?? article.original_source_url ?? ''),
+                    source: String(article.feed_source ?? ''),
+                    publishedAt: String(article.original_published_at ?? ''),
+                  },
                 },
               }),
               signal: AbortSignal.timeout(15000),

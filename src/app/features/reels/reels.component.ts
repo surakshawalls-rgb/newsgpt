@@ -18,6 +18,7 @@ import { BookmarkService } from '../../core/services/bookmark.service';
 import { LanguageService } from '../../core/services/language.service';
 import { LocationService } from '../../core/services/location.service';
 import { NewsService, TOPIC_EN } from '../../core/services/news.service';
+import { PushNotificationService } from '../../core/services/push-notification.service';
 
 // Keeps every category in the mix without rendering hundreds of full-screen cards.
 const PER_CATEGORY = 10;
@@ -115,6 +116,7 @@ export class ReelsComponent {
   private readonly location = inject(LocationService);
   private readonly feed = viewChild.required<ElementRef<HTMLElement>>('feed');
   private request?: Subscription;
+  private readonly push = inject(PushNotificationService);
   readonly lang = inject(LanguageService);
   readonly bookmarks = inject(BookmarkService);
   readonly articles = signal<NewsArticle[]>([]);
@@ -133,15 +135,22 @@ export class ReelsComponent {
       if (!this.browserReady()) return;
       this.lang.language();
       this.location.area();
+      this.push.opened();
       untracked(() => this.refresh());
     });
     // Tapping the Reels icon while already on this page.
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((event) => {
-        if (event instanceof NavigationSkipped && event.url === '/reels') this.refresh();
+        if (!(event instanceof NavigationSkipped) || event.url !== '/reels') return;
+        // Clearing a tapped story refreshes through the effect above.
+        if (this.push.opened()) this.push.opened.set(null);
+        else this.refresh();
       });
-    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.request?.unsubscribe();
+      this.push.opened.set(null);
+    });
   }
 
   refresh(): void {
@@ -163,7 +172,7 @@ export class ReelsComponent {
       ),
     );
     let fresh: NewsArticle[] = [];
-    this.articles.set(cached);
+    this.articles.set(this.pinned(cached));
     this.loading.set(true);
     this.newCount.set(null);
     this.scrollToTop();
@@ -205,6 +214,16 @@ export class ReelsComponent {
     if (index > 0) this.newCount.set(null);
   }
 
+  /** Puts the story from a tapped notification first. */
+  private pinned(list: NewsArticle[]): NewsArticle[] {
+    const opened = untracked(() => this.push.opened());
+    if (!opened) return list;
+    return [
+      opened,
+      ...list.filter((item) => item.id !== opened.id && item.sourceUrl !== opened.sourceUrl),
+    ];
+  }
+
   private markSeen(id: string): void {
     this.seen.add(id);
     try {
@@ -224,7 +243,8 @@ export class ReelsComponent {
   }
 
   /** At the top, the newest story leads. Further down, only the stories below can change. */
-  private show(latest: NewsArticle[]): void {
+  private show(stories: NewsArticle[]): void {
+    const latest = this.pinned(stories);
     const element = this.feed().nativeElement;
     const current = element.clientHeight ? Math.round(element.scrollTop / element.clientHeight) : 0;
     if (current === 0) {

@@ -1,0 +1,54 @@
+<main class="login-page">
+  <section class="card" aria-labelledby="login-title">
+    <div class="brand"><span>N</span> NewsGPT Admin</div>
+
+    @switch (step()) {
+      @case ('credentials') {
+        <h1 id="login-title">Sign in</h1>
+        <p class="hint">Authorised staff only. Access is logged.</p>
+        <form (submit)="submitCredentials($event)" autocomplete="on">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+                 maxlength="254" required [(ngModel)]="email" [disabled]="busy()" />
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 maxlength="128" required [(ngModel)]="password" [disabled]="busy()" />
+          <button type="submit" [disabled]="busy() || locked()">
+            {{ busy() ? 'Checking…' : locked() ? 'Wait ' + waitSeconds() + 's' : 'Continue' }}
+          </button>
+        </form>
+      }
+      @case ('enroll') {
+        <h1 id="login-title">Set up two-step verification</h1>
+        <p class="hint">Scan this code with an authenticator app (Google Authenticator, Aegis, 1Password), then enter the 6-digit code it shows.</p>
+        @if (enrollment(); as e) {
+          <img class="qr" [src]="e.qrCode" alt="QR code for your authenticator app" width="180" height="180" />
+          <p class="hint">Can't scan? Enter this key manually:</p>
+          <code class="secret">{{ e.secret }}</code>
+        }
+        <ng-container *ngTemplateOutlet="codeForm" />
+      }
+      @case ('verify') {
+        <h1 id="login-title">Two-step verification</h1>
+        <p class="hint">Enter the 6-digit code from your authenticator app.</p>
+        <ng-container *ngTemplateOutlet="codeForm" />
+      }
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+  </section>
+
+  <ng-template #codeForm>
+    <form (submit)="submitCode($event)">
+      <label for="code">Verification code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="7" pattern="[0-9 ]*" required [(ngModel)]="code" [disabled]="busy()" />
+      <button type="submit" [disabled]="busy() || locked()">
+        {{ busy() ? 'Verifying…' : locked() ? 'Wait ' + waitSeconds() + 's' : 'Verify and open admin' }}
+      </button>
+      <button type="button" class="link" (click)="cancel()">Cancel and sign out</button>
+    </form>
+  </ng-template>
+</main>

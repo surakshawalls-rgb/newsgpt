@@ -15,6 +15,14 @@ const angularApp = new AngularNodeAppEngine({
   allowedHosts: ['192.168.31.68', 'localhost'],
 });
 
+app.use('/admin', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
 app.get('/api/news', async (req, res, next) => {
   const query = req.query['query'];
   const language = req.query['language'] ?? 'hi';

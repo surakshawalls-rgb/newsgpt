@@ -62,8 +62,12 @@ describe('App', () => {
     expect(compiled.querySelector('.brand')).toBeNull();
   });
 
-  it('does not expose the admin route before authentication is configured', () => {
-    expect(routes.some((route) => route.path === 'admin')).toBe(false);
+  it('protects the admin route with a guard and keeps the login route reachable', () => {
+    const admin = routes.find((route) => route.path === 'admin');
+    const login = routes.find((route) => route.path === 'admin/login');
+    expect(admin?.canActivate?.length).toBeGreaterThan(0);
+    expect(login).toBeTruthy();
+    expect(routes[routes.length - 1].path).toBe('**');
   });
 
   it('formats Hindi and English dates using Indian locale data', () => {

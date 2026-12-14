@@ -4,13 +4,23 @@
     <a class="active">डैशबोर्ड</a><a>खबर प्रबंधन</a><a>सूचनाएँ</a><a>न्यूज़ प्रदाता</a>
   </aside>
   <section>
-    <h1>डैशबोर्ड</h1>
+    <header class="head">
+      <h1>डैशबोर्ड</h1>
+      <div class="who">
+        <small>{{ email() }}</small>
+        <button type="button" (click)="signOut()">Sign out</button>
+      </div>
+    </header>
     <div class="stats">
-      <article><span>प्रकाशित खबरें</span><strong>—</strong></article>
-      <article><span>समीक्षा हेतु</span><strong>—</strong></article>
-      <article><span>सक्रिय उपकरण</span><strong>—</strong></article>
-      <article><span>अद्यतन त्रुटियाँ</span><strong>—</strong></article>
+      <article><span>प्रकाशित खबरें</span><strong>{{ stats()?.published ?? '—' }}</strong></article>
+      <article><span>समीक्षा हेतु</span><strong>{{ stats()?.review ?? '—' }}</strong></article>
+      <article><span>सक्रिय उपकरण</span><strong>{{ stats()?.devices ?? '—' }}</strong></article>
+      <article><span>अद्यतन त्रुटियाँ</span><strong>{{ stats()?.errors ?? '—' }}</strong></article>
     </div>
-    <div class="notice">Supabase प्रशासनिक अनुमतियाँ और डेटा माइग्रेशन पूर्ण होने के बाद यह डैशबोर्ड लाइव आंकड़े दिखाएगा।</div>
+    @if (statsFailed()) {
+      <div class="notice">आँकड़े लोड नहीं हो सके। सुनिश्चित करें कि admin सुरक्षा माइग्रेशन लागू हो चुका है।</div>
+    } @else {
+      <div class="notice">आप सत्यापित हैं। निष्क्रियता के 15 मिनट बाद आप स्वतः साइन आउट हो जाएँगे।</div>
+    }
   </section>
 </main>

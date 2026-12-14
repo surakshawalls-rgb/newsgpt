@@ -3,6 +3,7 @@
     <h1>{{ language.t('सहेजी गई खबरें', 'Saved news') }}</h1>
     <a routerLink="/">{{ language.t('फ़ीड पर लौटें', 'Back to feed') }}</a>
   </header>
+  <app-alert-settings />
   @if (articles().length === 0) {
     <p class="empty">{{ language.t('इस भाषा में कोई खबर सहेजी नहीं गई।', 'No saved news in this language yet.') }}</p>
   } @else {

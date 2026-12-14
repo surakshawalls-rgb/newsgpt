@@ -1,4 +1,6 @@
-@if (lang.ready() && !lang.selected()) {
+@if (isAdminRoute()) {
+  <router-outlet />
+} @else if (lang.ready() && !lang.selected()) {
   <section class="language-screen">
     <h1>NewsGPT</h1>
     <p>अपनी भाषा चुनें / Choose your language</p>
