@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import {
   Observable,
   TimeoutError,
@@ -26,6 +27,9 @@ export const TOPIC_EN = NEWS_CATEGORY_LABELS_EN;
 
 const FEED_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const NEWS_PAGE_SIZE = 100;
+
+// The APK has no server of its own, so it needs the website's full address.
+const NEWS_API_URL = `${Capacitor.isNativePlatform() ? appConfig.webAppUrl : ''}/api/news`;
 
 export interface NewsPage {
   articles: NewsArticle[];
@@ -189,7 +193,7 @@ export class NewsService {
     if (fresh) params = params.set('fresh', '1');
 
     return this.http
-      .get<ProviderResponse>('/api/news', { params })
+      .get<ProviderResponse>(NEWS_API_URL, { params })
       .pipe(
         map((response) => ({
           articles: this.mapProviderArticles(response.articles ?? [], category, localArea),

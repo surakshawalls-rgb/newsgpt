@@ -4,5 +4,7 @@ export const appConfig = {
   tagline: 'कम शब्दों में पूरी खबर',
   supabaseUrl: 'https://yfairppdoxbgkpvspbep.supabase.co',
   supabasePublishableKey: 'sb_publishable_pGIsBhrV4PkmgnykWlv_1A_CxTJJxz8',
+  // Deployed website (no trailing slash). The Android app calls /api/news on it.
+  webAppUrl: 'https://YOUR-SITE.vercel.app',
   defaultLocation: 'भदोही',
 };

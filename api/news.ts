@@ -5,6 +5,12 @@ export default async function handler(
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
+  // Lets the Android app (served from https://localhost) read this API.
+  response.setHeader('Vary', 'Origin');
+  if (request.headers.origin === 'https://localhost') {
+    response.setHeader('Access-Control-Allow-Origin', 'https://localhost');
+  }
+
   if (request.method !== 'GET') {
     response.writeHead(405, { Allow: 'GET', 'Content-Type': 'application/json' });
     response.end(JSON.stringify({ error: 'Method not allowed.' }));
