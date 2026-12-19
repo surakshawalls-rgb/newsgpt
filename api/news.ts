@@ -1,10 +1,6 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getNewsFromProvider } from '../src/server/news-proxy.mjs';
 
-export default async function handler(
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<void> {
+export default async function handler(request, response) {
   // Lets the Android app (served from https://localhost) read this API.
   response.setHeader('Vary', 'Origin');
   if (request.headers.origin === 'https://localhost') {
