@@ -1,3 +1,6 @@
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NEWS_TOPIC_KEYS } from '../../core/models/news.models';
 import {
   Component,
   HostListener,
@@ -18,12 +21,13 @@ import {
   TOPIC_KEYS,
 } from '../../core/services/news.service';
 import { LanguageService } from '../../core/services/language.service';
+import type { Language } from '../../core/services/language.service';
 import { NewsArticle, NEWS_CATEGORIES, NewsCategory } from '../../core/models/news.models';
 import { BookmarkService } from '../../core/services/bookmark.service';
 import { TopicPreferencesService } from '../../core/services/topic-preferences.service';
 import { LocationService } from '../../core/services/location.service';
 import { NewsReaderService } from '../../core/services/news-reader.service';
-import { TrendingSectionComponent } from './trending-section.component';
+import { TrendingSectionComponent, findTrending } from './trending-section.component';
 
 @Component({
   selector: 'app-home',
@@ -44,11 +48,14 @@ export class HomeComponent implements OnDestroy {
   readonly reader = inject(NewsReaderService);
   readonly preferences = inject(TopicPreferencesService);
   readonly categories = NEWS_CATEGORIES;
+  readonly quickTopics: NewsCategory[] = ['राष्ट्रीय', 'अंतरराष्ट्रीय'];
   readonly skeletonCards = [0, 1, 2, 3, 4, 5];
   readonly articles = signal<NewsArticle[]>([]);
   readonly loading = signal(true);
   readonly refreshing = signal(false);
   readonly error = signal('');
+  private readonly router = inject(Router);
+  readonly topNews = signal(false);
   readonly activeCategory = signal<NewsCategory>('सभी');
   readonly currentIndex = signal(0);
   readonly isOnline = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -59,10 +66,12 @@ export class HomeComponent implements OnDestroy {
   readonly nextOffset = signal(0);
   readonly topics = signal(false);
   readonly lastUpdated = signal<Date | null>(null);
+  readonly readerSettings = signal(false);
   private touchStart?: { x: number; y: number };
 
   readonly displayArticles = computed(() => {
     const articles = this.articles();
+    if (this.topNews()) return findTrending(articles).map(story => story.article);
     const preferred = this.preferences.topics();
     if (this.activeCategory() !== 'सभी' || preferred.length === 0) return articles;
 
@@ -75,6 +84,16 @@ export class HomeComponent implements OnDestroy {
   readonly currentArticle = computed(() => this.displayArticles()[this.currentIndex()] ?? null);
 
   constructor() {
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const topic = params.get('topic');
+      const category = NEWS_CATEGORIES[NEWS_TOPIC_KEYS.findIndex(key => key === topic)] ?? 'सभी';
+      this.stopReader();
+      this.topics.set(false);
+      this.currentIndex.set(0);
+      this.topNews.set(topic === 'top');
+      this.activeCategory.set(category);
+    });
+
     effect(() => {
       if (!this.lang.selected() || !this.preferences.ready() || !this.location.ready()) return;
       this.lang.language();
@@ -170,32 +189,44 @@ export class HomeComponent implements OnDestroy {
     });
   }
 
-  selectCategory(category: NewsCategory): void {
-    this.stopReader();
+  selectCategory(category: NewsCategory | 'top'): void {
+    const topic = category === 'top' ? 'top' : NEWS_TOPIC_KEYS[NEWS_CATEGORIES.indexOf(category)];
     this.topics.set(false);
-    this.currentIndex.set(0);
-    this.activeCategory.set(category);
+    void this.router.navigate(['/'], { queryParams: topic === 'all' ? {} : { topic } });
   }
 
   toggleTopics(): void {
     this.topics.update((open) => !open);
-    if (this.topics() && !this.reader.voicesLoaded() && !this.reader.voicesLoading()) {
-      void this.reader.loadVoices().catch((error: unknown) => {
-        console.error('Could not load available speech voices.', error);
-        this.readerError.set(
-          this.lang.t(
-            'इस डिवाइस की आवाज़ों को लोड नहीं किया जा सका।',
-            'Could not load this device’s available voices.',
-          ),
-        );
-      });
+  }
+
+  toggleReaderSettings(): void {
+    this.readerSettings.update((open) => !open);
+    if (this.readerSettings() && !this.reader.voicesLoaded() && !this.reader.voicesLoading()) {
+      this.loadReaderVoices();
     }
   }
 
-  changeReaderVoice(event: Event): void {
+  refreshReaderVoices(): void {
+    this.loadReaderVoices(true);
+  }
+
+  private loadReaderVoices(force = false): void {
+    this.readerError.set('');
+    void this.reader.loadVoices(force).catch((error: unknown) => {
+      console.error('Could not load available speech voices.', error);
+      this.readerError.set(
+        this.lang.t(
+          'इस डिवाइस की आवाज़ों को लोड नहीं किया जा सका।',
+          'Could not load this device’s available voices.',
+        ),
+      );
+    });
+  }
+
+  changeReaderVoice(language: Language, event: Event): void {
     if (!(event.target instanceof HTMLSelectElement)) return;
     try {
-      this.reader.selectVoice(this.lang.language(), event.target.value);
+      this.reader.selectVoice(language, event.target.value);
       this.readerError.set('');
     } catch (error) {
       console.error('Could not select the speech voice.', error);
@@ -224,7 +255,7 @@ export class HomeComponent implements OnDestroy {
     this.stopReader();
     if (this.currentIndex() < this.displayArticles().length - 1) {
       this.currentIndex.update((index) => index + 1);
-    } else if (this.hasMore()) {
+    } else if (!this.topNews() && this.hasMore()) {
       this.loadMore();
     }
   }

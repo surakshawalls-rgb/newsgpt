@@ -6,7 +6,7 @@ import { PushNotificationService } from '../../core/services/push-notification.s
   selector: 'app-alert-settings',
   template: `
     @if (push.available && push.allowed()) {
-      <section aria-labelledby="alerts-title">
+      <section class="ui-surface" aria-labelledby="alerts-title">
         <h2 id="alerts-title">{{ lang.t('सूचनाएं', 'Notifications') }}</h2>
         <label>
           <input type="checkbox" [checked]="push.settings().breaking"
@@ -22,10 +22,10 @@ import { PushNotificationService } from '../../core/services/push-notification.s
     }
   `,
   styles: `
-    section { margin: 0 0 20px; padding: 16px; border: 1px solid #e1e9e5; border-radius: 14px; background: #fff; }
+    section { margin: 0 0 20px; padding: 16px; }
     h2 { margin: 0 0 8px; font-size: 18px; }
     label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-    input { width: 20px; height: 20px; accent-color: #087f5b; }
+    input { width: 20px; height: 20px; accent-color: var(--color-primary); }
   `,
 })
 export class AlertSettingsComponent {

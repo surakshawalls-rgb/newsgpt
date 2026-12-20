@@ -44,23 +44,23 @@ import { LanguageService } from '../../core/services/language.service';
   `,
   styles: [
     `
-      .portal{min-height:100vh;display:grid;grid-template-columns:220px 1fr;background:#eef3f1}
-      aside{display:flex;flex-direction:column;gap:6px;padding:24px 14px;background:#0d3b2e;color:white}
+      .portal{min-height:100vh;display:grid;grid-template-columns:220px 1fr;background:var(--color-canvas)}
+      aside{display:flex;flex-direction:column;gap:6px;padding:24px 14px;background:var(--color-brand);color:white}
       aside strong{margin:0 10px 18px}
-      aside a{padding:10px 12px;border-radius:8px;color:#c9ded6;text-decoration:none;cursor:pointer}
+      aside a{padding:10px 12px;border-radius:var(--radius-control);color:#c9ded6;text-decoration:none;cursor:pointer}
       aside a.active{background:rgba(32,201,151,.2);color:white}
       section{padding:24px;min-width:0}
       .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-      .home{color:#087f5b;text-decoration:none;font-size:14px}
+      .home{color:var(--color-primary);text-decoration:none;font-size:14px}
       .who{display:flex;align-items:center;gap:10px}
-      .who small{color:#6c7d78;overflow-wrap:anywhere}
-      .who button{padding:8px 14px;border:0;border-radius:8px;background:#0d3b2e;color:#fff;cursor:pointer}
+      .who small{color:var(--color-muted);overflow-wrap:anywhere}
+      .who button{min-height:40px;padding:0 14px;border:0;border-radius:var(--radius-control);background:var(--color-primary);color:#fff;cursor:pointer}
       .bottom-nav{display:none}
       @media(max-width:700px){
         .portal{grid-template-columns:1fr;padding-bottom:68px}
         aside{display:none}
         section{padding:16px 12px}
-        .bottom-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d3b2e;padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:10}
+        .bottom-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--color-brand);padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:10}
         .bottom-nav a{flex:1;text-align:center;padding:10px 2px;border-radius:8px;color:#c9ded6;text-decoration:none;font-size:12px}
         .bottom-nav a.active{background:rgba(32,201,151,.2);color:white}
       }

@@ -19,10 +19,10 @@ import { AdminStats, AuthService } from '../../../core/services/auth.service';
   styles: [
     `
       .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-      .stats article{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid #dde6e2;border-radius:10px;background:white}
-      .stats span{color:#6c7d78}
+      .stats article{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-surface);box-shadow:var(--shadow-card)}
+      .stats span{color:var(--color-muted)}
       .stats strong{font-size:28px}
-      .notice{margin-top:18px;padding:16px;border-left:4px solid #20c997;background:white;color:#5f706a}
+      .notice{margin-top:18px;padding:16px;border-left:4px solid var(--color-accent);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-muted)}
       @media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
     `,
   ],

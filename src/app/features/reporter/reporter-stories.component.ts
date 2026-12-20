@@ -44,8 +44,8 @@ import { Story, isEditable, statusLabel, topicLabel } from '../../core/models/st
       .wrap{max-width:720px}
       .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
       h1{margin:0;font-size:22px;color:#102a23}
-      .new{padding:9px 14px;border-radius:8px;background:#0d3b2e;color:#fff;text-decoration:none;font-size:14px}
-      .card{margin-bottom:10px;padding:14px;border:1px solid #dde6e2;border-radius:10px;background:#fff}
+      .new{display:inline-flex;min-height:42px;align-items:center;padding:0 14px;border-radius:var(--radius-control);background:var(--color-primary);color:#fff;text-decoration:none;font-size:14px;font-weight:700}
+      .card{margin-bottom:12px;padding:16px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-surface);box-shadow:var(--shadow-card)}
       .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
       small{color:#6c7d78}
       .chip{padding:3px 9px;border-radius:999px;font-size:12px;background:#e6ecea;color:#33433e}
@@ -54,7 +54,7 @@ import { Story, isEditable, statusLabel, topicLabel } from '../../core/models/st
       .chip.rejected{background:#fdeeee;color:#8a1f1f}
       h2{margin:8px 0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
       .reason{margin:6px 0;padding:8px 10px;border-left:4px solid #d64545;background:#fdeeee;color:#8a1f1f;font-size:14px}
-      .edit{color:#087f5b;font-size:14px}
+      .edit{color:var(--color-primary);font-size:14px}
       .muted{color:#6c7d78}
     `,
   ],

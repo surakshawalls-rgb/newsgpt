@@ -97,39 +97,39 @@ const STATUS_ORDER = ['sent', 'scheduled', 'sending', 'failed', 'skipped'];
   `,
   styles: [
     `
-      .card{padding:22px;border:1px solid #dde6e2;border-radius:12px;background:white;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+      .card{padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-surface);box-shadow:var(--shadow-card);display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
       .card.on{border-color:#20c997}
       .info{flex:1;min-width:240px}
       .info h2{margin:8px 0 6px;font-size:20px}
-      .info p{margin:0 0 8px;color:#5f706a;line-height:1.5}
-      .info small{color:#6c7d78}
+      .info p{margin:0 0 8px;color:var(--color-muted);line-height:1.5}
+      .info small{color:var(--color-muted)}
       .badge{display:inline-block;padding:3px 10px;border-radius:999px;background:#fdecea;color:#b3261e;font-size:12px;font-weight:600}
       .on .badge{background:#e3f8f0;color:#0b7a58}
-      button{padding:10px 18px;border:0;border-radius:8px;cursor:pointer;font:inherit}
+      button{min-height:44px;padding:0 18px;border:0;border-radius:var(--radius-control);cursor:pointer;font:inherit;font-weight:700}
       button:disabled{opacity:.6;cursor:default}
-      .toggle{background:#091e34;color:white}
+      .toggle{background:var(--color-primary);color:white}
       .on .toggle{background:#fff;color:#b3261e;border:1px solid #b3261e}
-      .danger{background:#b3261e;color:white}
-      .ghost{background:transparent;border:1px solid #c5d1cc;color:#38504a}
+      .danger{background:var(--color-danger);color:white}
+      .ghost{background:transparent;border:1px solid var(--color-border);color:var(--color-ink)}
       .confirm{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
       h3{margin:26px 0 10px}
       .row-head{display:flex;justify-content:space-between;align-items:center}
       .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-      .stats article{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #dde6e2;border-radius:10px;background:white}
+      .stats article{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--color-border);border-radius:var(--radius-control);background:var(--color-surface)}
       .stats article.bad{border-color:#b3261e}
-      .stats span{color:#6c7d78;font-size:14px}
+      .stats span{color:var(--color-muted);font-size:14px}
       .stats strong{font-size:26px}
-      .table{display:flex;flex-direction:column;border:1px solid #dde6e2;border-radius:10px;background:white;overflow:hidden}
-      .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #eef3f1}
+      .table{display:flex;flex-direction:column;border:1px solid var(--color-border);border-radius:var(--radius-control);background:var(--color-surface);overflow:hidden}
+      .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--color-border)}
       .item:last-child{border-bottom:0}
       .main{display:flex;flex-direction:column;gap:3px;min-width:0}
-      .main small{color:#6c7d78}
-      .main .err{color:#b3261e;word-break:break-word}
+      .main small{color:var(--color-muted)}
+      .main .err{color:var(--color-danger);word-break:break-word}
       .pill{padding:3px 10px;border-radius:999px;background:#eef3f1;color:#38504a;font-size:12px;white-space:nowrap}
       .pill[data-status='sent']{background:#e3f8f0;color:#0b7a58}
       .pill[data-status='failed']{background:#fdecea;color:#b3261e}
-      .notice{padding:16px;border-left:4px solid #20c997;background:white;color:#5f706a}
-      .notice.error{border-left-color:#b3261e;color:#b3261e;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+      .notice{padding:16px;border-left:4px solid var(--color-accent);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-muted)}
+      .notice.error{border-left-color:var(--color-danger);color:var(--color-danger);display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
       @media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
     `,
   ],

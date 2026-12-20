@@ -101,28 +101,18 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
   imports: [DatePipe],
   template: `
     @if (stories().length > 0) {
-      <section aria-labelledby="trending-title">
-        <h2 id="trending-title">
-          {{ topic() }}:
-          {{
-            hasTrending()
-              ? lang.t('ट्रेंडिंग खबरें', 'trending news')
-              : lang.t('ताज़ा सुर्खियां', 'latest headlines')
-          }}
-        </h2>
+      <details>
+        <summary>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M2 17l7-7 4 4 9-10m-7 0h7v7"/>
+          </svg>
+          {{ hasTrending() ? lang.t('ट्रेंडिंग खबरें', 'Trending news') : lang.t('ताज़ा सुर्खियां', 'Latest headlines') }}
+          <span>{{ stories().length }}</span>
+        </summary>
         <ol>
           @for (story of stories(); track story.article.id) {
             <li>
               <a [href]="story.article.sourceUrl" target="_blank" rel="noopener noreferrer">
-                @if (story.article.imageUrl) {
-                  <img
-                    [src]="story.article.imageUrl"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    (error)="$any($event.target).hidden = true"
-                  />
-                }
                 <span class="rank" aria-hidden="true">{{ $index + 1 }}</span>
                 <h3>{{ story.article.headline }}</h3>
                 <time [attr.datetime]="story.article.publishedAt">
@@ -148,45 +138,41 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
             </li>
           }
         </ol>
-      </section>
+      </details>
     }
   `,
   styles: `
-    :host { display: block; }
-    section { margin: 0 0 24px; animation: appear 300ms ease-out; }
-    h2 { margin: 0 0 12px; color: #102a23; font-size: 20px; }
-    ol {
-      display: flex; gap: 12px; margin: 0; padding: 2px 2px 10px; list-style: none;
-      overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
-      overscroll-behavior-x: contain;
+    :host { display: block; max-width: var(--reading-width); margin: 20px auto 0; }
+    details { background: white; border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+    summary {
+      display: flex; align-items: center; gap: 12px; padding: 16px 20px;
+      cursor: pointer; font-weight: 700; list-style: none; border-radius: inherit;
     }
-    li { flex: 0 0 min(280px, 80%); scroll-snap-align: start; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: ''; width: 8px; height: 8px; margin-left: auto;
+      border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+    }
+    details[open] summary::after { transform: rotate(225deg); }
+    svg, summary:hover, a:hover h3 { color: var(--color-primary); }
+    span {
+      background: var(--color-tint); color: var(--color-primary);
+      font-size: 14px; font-weight: 800; padding: 3px 9px; border-radius: 8px;
+    }
+    ol { margin: 0; padding: 0 18px; list-style: none; }
     a {
-      display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; height: 100%;
-      padding: 14px 16px; border: 1px solid #e1e9e5; border-radius: 14px;
-      background: #fff; color: #102a23; text-decoration: none;
+      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px;
+      padding: 15px 0; border-top: 1px solid var(--color-border);
+      text-decoration: none; color: inherit; align-items: start;
     }
-    a:hover, a:focus-visible { border-color: #087f5b; }
-    img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
-    img[hidden] { display: none; }
-    time { margin-top: auto; color: #52635c; font-size: 13px; }
-    .rank { color: #087f5b; font-size: 22px; font-weight: 800; line-height: 1; }
-    h3 {
-      display: -webkit-box; margin: 0; overflow: hidden; font-size: 15px; line-height: 1.5;
-      -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-    }
-    small { color: #52635c; }
-    small strong { margin-right: 6px; color: #b42318; }
-    @keyframes appear { from { opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) {
-      section { animation: none; }
-      ol { scroll-behavior: auto; }
-    }
+    .rank { grid-row: 1 / 4; }
+    h3 { margin: 0; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+    time, small { color: var(--color-muted); font-size: 13px; }
+    strong { color: var(--color-danger); }
   `,
 })
 export class TrendingSectionComponent {
   readonly articles = input<NewsArticle[]>([]);
-  readonly topic = input('');
   readonly lang = inject(LanguageService);
   readonly stories = computed(() => findTrending(this.articles()));
   readonly hasTrending = computed(() =>

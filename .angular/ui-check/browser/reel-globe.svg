@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 740">
+<defs>
+ <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.9" fill="#e6ffff" opacity=".65"/></pattern>
+ <radialGradient id="light" cx=".25" cy=".15" r=".82"><stop stop-color="#efffff" stop-opacity=".28"/><stop offset="1" stop-color="#001634" stop-opacity=".65"/></radialGradient>
+ <clipPath id="rim"><circle r="207"/></clipPath>
+</defs>
+<g transform="translate(267 297) rotate(-18)">
+ <g stroke="#bffffc" fill="none" opacity=".45">
+  <ellipse rx="323" ry="96"/><ellipse rx="340" ry="117" stroke-dasharray="2 8"/>
+  <circle r="215" stroke-dasharray="1 6"/>
+ </g>
+ <circle r="207" fill="url(#light)" stroke="#cdffff" stroke-opacity=".55"/>
+ <g clip-path="url(#rim)">
+  <g stroke="#bcffff" opacity=".2" fill="none">
+   <ellipse rx="48" ry="207"/><ellipse rx="97" ry="207"/><ellipse rx="140" ry="207"/><ellipse rx="177" ry="207"/><ellipse rx="199" ry="207"/>
+   <path d="M-207 -180q207 50 414 0"/><path d="M-207 -140q207 50 414 0"/><path d="M-207 -95q207 50 414 0"/><path d="M-207 -48q207 50 414 0"/><path d="M-207 0q207 50 414 0"/><path d="M-207 48q207 50 414 0"/><path d="M-207 95q207 50 414 0"/><path d="M-207 140q207 50 414 0"/><path d="M-207 180q207 50 414 0"/>
+  </g>
+  <path fill="url(#dots)" d="M-192-63l35-29 28 6 13 20 29 6 13-10 24 26 33 9 12 32-22 32-6 27-22 17-18 43-24 22-15-2-8-34 6-35-17-21 6-27-14-17-29 2-27-28zM-138-99l5-18 19 2 10-14-8-7 25-27 24-6 6 18-20 21 21 8 16-22 26 1 30-28 84-10 67 30 30 45-30 12-35 24 4 27-12 19-19-1 1 28 22 27-15 4-30-37-14 9-11 29-8 5-9-45-32-18-19 7-24 22-24-36 11-6 25 13-19-25-33-3-14-22-14 7-15-16-7 9 9 15-17-6-13-19-11 2-9 10zM99 100l32-15 17-15 11 17 19-9 12 34-28 40-30-26-37 5zM-37 75l10-8-4 30-13 7zM88 38l45 14 16 13-42-5z"/>
+ </g>
+ <path d="M-315 22Q-250 117 80 90Q280 75 322 6" stroke="#abffee" stroke-width="2" fill="none"/>
+ <circle cx="-151" cy="81" r="5" fill="white"/>
+</g></svg>

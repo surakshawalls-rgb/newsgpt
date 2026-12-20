@@ -1,27 +1,40 @@
 <main class="saved-page">
   <header>
-    <h1>{{ language.t('सहेजी गई खबरें', 'Saved news') }}</h1>
-    <a routerLink="/">{{ language.t('फ़ीड पर लौटें', 'Back to feed') }}</a>
+    <div>
+      <p class="eyebrow">{{ language.t('आपकी लाइब्रेरी', 'YOUR LIBRARY') }}</p>
+      <h1>{{ language.t('सहेजी गई खबरें', 'Saved news') }}</h1>
+      <p class="page-description">{{ language.t('बाद में पढ़ने के लिए रखी गई खबरें।', 'Stories you kept to read later.') }}</p>
+    </div>
+    <a class="ui-button ui-button-secondary" routerLink="/">{{ language.t('फ़ीड पर लौटें', 'Back to feed') }}</a>
   </header>
   <app-alert-settings />
   @if (articles().length === 0) {
-    <p class="empty">{{ language.t('इस भाषा में कोई खबर सहेजी नहीं गई।', 'No saved news in this language yet.') }}</p>
+    <section class="empty-state" aria-live="polite">
+      <span aria-hidden="true">☆</span>
+      <h2>{{ language.t('अभी कोई खबर सहेजी नहीं गई', 'No saved stories yet') }}</h2>
+      <p>{{ language.t('दिलचस्प खबरों को यहाँ रखने के लिए फ़ीड में ☆ दबाएँ।', 'Select ☆ on a story in your feed to keep it here.') }}</p>
+    </section>
   } @else {
     <section class="saved-list">
       @for (article of articles(); track article.id) {
-        <article>
+        <article class="saved-card">
           @if (article.imageUrl) {
-            <img [src]="article.imageUrl" [alt]="article.headline" loading="lazy" />
+            <img [src]="article.imageUrl" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
           }
-          <div>
-            <p>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy':'+0530':(language.language()==='hi'?'hi-IN':'en-IN') }}</p>
-            <h2>{{ article.headline }}</h2>
+          <div class="story">
+            <p class="byline">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg>
+              <strong>{{ article.source }}</strong>
+              <time [attr.datetime]="article.publishedAt">{{ article.publishedAt | date:'dd MMM yyyy':'+0530':(language.language()==='hi'?'hi-IN':'en-IN') }}</time>
+            </p>
+            <h2>{{ title(article) }}</h2>
             @if (article.summary) { <p>{{ article.summary }}</p> }
             <div class="actions">
-              <button type="button" (click)="openSource(article.sourceUrl)">
+              <button class="ui-button ui-button-primary" type="button" (click)="openSource(article.sourceUrl)">
                 {{ language.t('पूरी खबर', 'Read source') }} ↗
               </button>
-              <button type="button" (click)="bookmarks.toggle(article)">
+              <button class="remove" type="button" (click)="bookmarks.toggle(article)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/></svg>
                 {{ language.t('हटाएं', 'Remove') }}
               </button>
             </div>

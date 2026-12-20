@@ -1,5 +1,202 @@
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap');
-:root { color-scheme: light; font-family:'Noto Sans Devanagari','Segoe UI',sans-serif; background:#f4f7f6; color:#102a23; }
-html,body { margin:0; min-height:100%; }
-button,input { font-family:inherit; }
-* { box-sizing:border-box; }
+
+:root {
+  color-scheme: light;
+  font-family: 'Noto Sans Devanagari', 'Segoe UI', sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+
+  --color-brand: #10243c;
+  --color-primary: #006c65;
+  --color-primary-hover: #00534e;
+  --color-accent: #20c997;
+  --color-ink: #14283e;
+  --color-muted: #52657a;
+  --color-border: #dce4eb;
+  --color-surface: #fff;
+  --color-canvas: #f4f7fa;
+  --color-tint: #e4f5f1;
+  --reading-width: 820px;
+  --color-danger: #b3261e;
+  --color-danger-surface: #fdecea;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --shadow-card: 0 8px 24px rgb(16 36 60 / 6%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  min-height: 40px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+summary:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.ui-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ui-button-primary {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.ui-button-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.ui-button-secondary {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.ui-button-danger {
+  background: var(--color-danger);
+  color: var(--color-surface);
+}
+
+.ui-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.ui-surface {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.reader-voice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.reader-voice-option {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.reader-voice-option label {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reader-voice-option .topic-select {
+  width: 100%;
+  min-height: 46px;
+  background: var(--color-surface);
+}
+
+.reader-voice-help {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.reader-voice-refresh {
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.close-topics {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #f2f6f4;
+  color: var(--color-muted);
+  font-size: 22px;
+}
+
+.swipe-hint {
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.refreshing-note {
+  color: var(--color-primary);
+}
+
+.carousel-position {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .reader-voice-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+html:has(dialog:modal) { overflow: hidden; }

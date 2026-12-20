@@ -1,0 +1,120 @@
+:host {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100dvh;
+  position: relative;
+  background: radial-gradient(ellipse at top, #203950, #060f1c 80%);
+  color: white;
+}
+.feed {
+  height: calc(100% - 32px);
+  width: clamp(370px, 55dvh, 490px);
+  border-radius: 22px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: #10243c;
+  box-shadow: 0 12px 60px #02081366;
+  container-type: size;
+}
+.reel {
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: url('/reel-globe.svg') center 12% / cover no-repeat,
+    radial-gradient(ellipse at 70% 10%, var(--tone), #10243c 75%);
+}
+img, .reel::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.reel::after {
+  content: '';
+  background: linear-gradient(#02091799, transparent 25%, #030b18b3 54%, #030914f7 95%);
+  z-index: -1;
+}
+header, .copy, .actions, button, .steps, strong, .read { display: flex; align-items: center; }
+header { padding: 17px 20px; justify-content: space-between; text-shadow: 0 1px 5px #000; }
+strong { gap: 9px; font-size: 20px; }
+i { width: 5px; height: 18px; background: #53efc6; transform: skew(-16deg); box-shadow: -7px 0 #53efc6; margin-left: 8px; }
+header small, .updates, .notice { background: #061323aa; padding: 4px 11px; border-radius: 20px; font-size: 12px; }
+.updates, .notice { position: absolute; top: 65px; align-self: center; color: #9affdf; }
+.copy {
+  margin-top: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 76px 44px 20px;
+  text-shadow: 0 1px 6px #0009;
+  overflow-wrap: anywhere;
+}
+.category { color: #8effdc; font-weight: 800; border-left: 3px solid var(--color-accent); padding-left: 9px; }
+h2, p, .copy small { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+h2 { font-size: clamp(20px, 3.7cqh, 29px); line-height: 1.4; -webkit-line-clamp: 6; }
+p { font-size: 15px; line-height: 1.55; -webkit-line-clamp: 3; }
+.copy small { color: #d1deea; -webkit-line-clamp: 2; }
+a { color: inherit; text-decoration: none; }
+.read {
+  background: #92f5d8;
+  color: #09233b;
+  padding: 10px 16px;
+  border-radius: 24px;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  text-shadow: none;
+}
+svg { fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.8; width: 24px; height: 24px; }
+.read svg { width: 17px; height: 17px; }
+.actions, .steps { position: absolute; flex-direction: column; gap: 18px; }
+.actions { right: 9px; bottom: 48px; }
+button { justify-content: center; color: white; border: 0; background: transparent; }
+.actions button { flex-direction: column; gap: 4px; padding: 0; font-size: 12px; text-shadow: 0 1px 4px black; }
+.actions svg, .steps button {
+  width: 46px;
+  height: 46px;
+  border: 1px solid #ffffff44;
+  border-radius: 50%;
+  background: #12253caa;
+  padding: 10px;
+}
+button[aria-pressed=true] svg, button:hover svg { color: #68ffd3; }
+.steps { left: calc(50% + clamp(185px, 27.5dvh, 245px) + 22px); }
+button:disabled { opacity: .3; }
+.status { text-align: center; padding: 45% 16px 0; }
+.status button { margin: auto; color: #92f5d8; }
+.hint { display: none; }
+@media (max-width: 900px) {
+  :host { height: calc(100dvh - 128px - env(safe-area-inset-bottom)); }
+  .feed { height: 100%; width: min(100%, 540px); border-radius: 0; }
+  .steps { display: none; }
+  .hint { display: block; position: absolute; bottom: 9px; width: 100%; text-align: center; font-size: 12px; color: #cedbea; }
+}
+@container (height < 650px) {
+  p { -webkit-line-clamp: 2; }
+  h2 { -webkit-line-clamp: 5; }
+  .copy { gap: 7px; }
+}
+@container (height < 530px) {
+  p, .updates { display: none; }
+  h2 { -webkit-line-clamp: 4; font-size: 19px; }
+  .actions { gap: 8px; }
+}
+@container (height < 360px) {
+  header, .reel .hint, .copy small { display: none; }
+  .copy { padding-bottom: 12px; }
+  .actions { bottom: 10px; }
+  .actions svg { height: 34px; width: 34px; padding: 5px; }
+  h2 { -webkit-line-clamp: 3; font-size: 16px; }
+}

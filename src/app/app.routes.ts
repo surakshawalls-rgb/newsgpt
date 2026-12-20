@@ -21,7 +21,7 @@ export const routes: Routes = [
   {
     path: 'saved',
     loadComponent: () =>
-      import('./features/saved/saved.component').then((m) => m.SavedComponent),
+      import('./features/saved/saved.component').then((m) => m.SavedNewsComponent),
   },
   {
     path: 'login',

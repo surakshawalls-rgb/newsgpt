@@ -19,6 +19,9 @@ export class NewsReaderService {
     en: this.readVoice('en'),
   });
 
+  // A cancelled utterance can complete after the same article has restarted.
+  private playbackVersion = 0;
+
   async toggle(article: NewsArticle): Promise<void> {
     if (this.activeArticleId() === article.id) {
       await this.stop();
@@ -27,16 +30,17 @@ export class NewsReaderService {
 
     if (this.activeArticleId()) await this.stop();
 
+    const version = ++this.playbackVersion;
     this.activeArticleId.set(article.id);
     try {
       const { TextToSpeech } = await import('@capacitor-community/text-to-speech');
-      if (this.activeArticleId() !== article.id) return;
+      if (version !== this.playbackVersion) return;
       const text = [article.headline, article.summary].filter(Boolean).join('. ');
       const selectedVoiceURI = this.selectedVoices()[article.language];
       let voice: number | undefined;
       if (selectedVoiceURI) {
         const { voices } = await TextToSpeech.getSupportedVoices();
-        if (this.activeArticleId() !== article.id) return;
+        if (version !== this.playbackVersion) return;
         const selectedIndex = voices.findIndex(
           (availableVoice) => availableVoice.voiceURI === selectedVoiceURI,
         );
@@ -50,19 +54,20 @@ export class NewsReaderService {
         voice,
       });
     } finally {
-      if (this.activeArticleId() === article.id) this.activeArticleId.set(null);
+      if (version === this.playbackVersion) this.activeArticleId.set(null);
     }
   }
 
   async stop(): Promise<void> {
     if (!this.activeArticleId()) return;
+    this.playbackVersion++;
     this.activeArticleId.set(null);
     const { TextToSpeech } = await import('@capacitor-community/text-to-speech');
     await TextToSpeech.stop();
   }
 
-  async loadVoices(): Promise<void> {
-    if (this.voicesLoaded() || this.voicesLoading()) return;
+  async loadVoices(force = false): Promise<void> {
+    if ((!force && this.voicesLoaded()) || this.voicesLoading()) return;
     this.voicesLoading.set(true);
     try {
       const { TextToSpeech } = await import('@capacitor-community/text-to-speech');
@@ -77,11 +82,15 @@ export class NewsReaderService {
   }
 
   voicesFor(language: Language): NewsReaderVoice[] {
-    const voices = this.voices();
-    const matchingVoices = voices.filter((voice) =>
-      voice.lang.toLowerCase().startsWith(language),
-    );
-    return matchingVoices.length ? matchingVoices : voices;
+    return this.voices().filter((voice) => voice.lang.toLowerCase().startsWith(language));
+  }
+
+  hasVoiceForLocale(locale: string): boolean {
+    const normalizedLocale = locale.toLowerCase();
+    return this.voices().some((voice) => {
+      const voiceLocale = voice.lang.toLowerCase();
+      return voiceLocale === normalizedLocale || voiceLocale.startsWith(`${normalizedLocale}-`);
+    });
   }
 
   selectVoice(language: Language, voiceURI: string): void {

@@ -1,21 +1,28 @@
 <main class="search-page">
-  <h1>{{lang.t('खबर खोजें','Search news')}}</h1>
+  <header class="search-heading">
+    <p class="eyebrow">{{ lang.t('अपनी खबर खोजें', 'FIND A STORY') }}</p>
+    <h1>{{ lang.t('खबर खोजें', 'Search news') }}</h1>
+    <p>{{ lang.t('विषय, स्थान या स्रोत के नाम से खोजें।', 'Search by topic, location, or source.') }}</p>
+  </header>
   <form (submit)="search(); $event.preventDefault()">
     <label for="search-query">{{lang.t('खोज शब्द','Search term')}}</label>
     <div class="search-box">
-      <input id="search-query" name="query" [(ngModel)]="query" [placeholder]="lang.t('जैसे: भदोही शिक्षा','e.g. Bhadohi education')" />
-      <button type="submit" [disabled]="loading()">{{lang.t('खोजें','Search')}}</button>
+      <input class="ui-input" id="search-query" name="query" [(ngModel)]="query" [placeholder]="lang.t('जैसे: भदोही शिक्षा','e.g. Bhadohi education')" />
+      <button class="ui-button ui-button-primary" type="submit" [disabled]="loading()">{{lang.t('खोजें','Search')}}</button>
     </div>
   </form>
-  @if (loading()) { <p>{{lang.t('खोज जारी है...','Searching...')}}</p> }
-  @else if (error()) { <p role="alert">{{ error() }}</p> }
-  @else if (searched() && articles().length === 0) { <p>{{lang.t('इस खोज के लिए खबर नहीं मिली।','No matching news.')}}</p> }
+  @if (loading()) { <p class="search-status" role="status">{{lang.t('खोज जारी है...','Searching...')}}</p> }
+  @else if (error()) { <p class="search-status search-error" role="alert">{{ error() }}</p> }
+  @else if (searched() && articles().length === 0) { <p class="search-status">{{lang.t('इस खोज के लिए खबर नहीं मिली।','No matching news.')}}</p> }
   @else {
     <section class="results">
       @for (article of articles(); track article.id) {
-        <a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
+        <a class="result-card" [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
           <span>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy':'+0530':(lang.language()==='hi'?'hi-IN':'en-IN') }}</span>
           <h2>{{ article.headline }}</h2>
+          @if (article.summary) {
+            <p>{{ article.summary }}</p>
+          }
         </a>
       }
     </section>

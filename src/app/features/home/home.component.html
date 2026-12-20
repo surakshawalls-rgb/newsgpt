@@ -2,7 +2,7 @@
   <section class="feed-heading">
     <div class="heading-copy">
       <p class="eyebrow">{{ lang.t('आज की सुर्खियां', 'YOUR DAILY BRIEFING') }}</p>
-      <h1>{{ label(activeCategory()) }}</h1>
+      <h1>{{ topNews() ? lang.t('प्रमुख खबरें', 'Top news') : label(activeCategory()) }}</h1>
       <p class="subtitle">
         {{ lang.t('भरोसेमंद स्रोतों से ताज़ा खबरें', 'Fresh stories from trusted sources') }}
         @if (activeCategory() === 'स्थानीय समाचार' && location.area(); as area) {
@@ -36,6 +36,16 @@
       <button
         class="refresh-button"
         type="button"
+        [attr.aria-expanded]="readerSettings()"
+        aria-controls="reader-voice-panel"
+        (click)="toggleReaderSettings()"
+      >
+        <span aria-hidden="true">♫</span>
+        {{ lang.t('आवाज़', 'Voice') }}
+      </button>
+      <button
+        class="refresh-button"
+        type="button"
         (click)="reload(true)"
         [disabled]="loading() || refreshing()"
         [attr.aria-label]="lang.t('खबरें ताज़ा करें', 'Refresh news')"
@@ -46,15 +56,112 @@
     </div>
   </section>
 
-  <nav class="category-strip" [attr.aria-label]="lang.t('समाचार श्रेणियां', 'News categories')">
-    @for (category of categories; track category) {
+  @if (readerSettings()) {
+    <section class="topics-panel" id="reader-voice-panel">
+      <div class="topics-heading">
+        <div>
+          <h2>{{ lang.t('समाचार सुनने की आवाज़', 'News reader voice') }}</h2>
+          <p>
+            {{ lang.t('अंग्रेज़ी और हिन्दी के लिए अलग-अलग आवाज़ चुनें।', 'Choose separate voices for English and Hindi.') }}
+          </p>
+        </div>
+        <button
+          class="close-topics"
+          type="button"
+          [attr.aria-label]="lang.t('बंद करें', 'Close voice settings')"
+          (click)="readerSettings.set(false)"
+        >
+          ×
+        </button>
+      </div>
+      <div class="reader-voice-options">
+        <div class="reader-voice-option">
+          <label for="reader-voice-en">{{ lang.t('अंग्रेज़ी आवाज़', 'English voice') }}</label>
+          <select
+            id="reader-voice-en"
+            class="topic-select"
+            [value]="reader.selectedVoices().en"
+            [disabled]="reader.voicesLoading()"
+            (change)="changeReaderVoice('en', $event)"
+          >
+            <option value="">
+              {{ lang.t('भारतीय अंग्रेज़ी (en-IN) — डिवाइस की आवाज़', 'Indian English (en-IN) — device voice') }}
+            </option>
+            @for (voice of reader.voicesFor('en'); track voice.voiceURI) {
+              <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
+            }
+          </select>
+        </div>
+        <div class="reader-voice-option">
+          <label for="reader-voice-hi">{{ lang.t('हिन्दी आवाज़', 'Hindi voice') }}</label>
+          <select
+            id="reader-voice-hi"
+            class="topic-select"
+            [value]="reader.selectedVoices().hi"
+            [disabled]="reader.voicesLoading()"
+            (change)="changeReaderVoice('hi', $event)"
+          >
+            <option value="">
+              {{ lang.t('हिन्दी (भारत) — डिवाइस की आवाज़', 'Hindi (India) — device voice') }}
+            </option>
+            @for (voice of reader.voicesFor('hi'); track voice.voiceURI) {
+              <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
+            }
+          </select>
+        </div>
+      </div>
+      @if (reader.voicesLoaded() && !reader.hasVoiceForLocale('en-IN')) {
+        <p class="refreshing-note" role="status">
+          {{
+            lang.t(
+              'अभी en-IN आवाज़ उपलब्ध नहीं है। भारतीय उच्चारण के लिए Android की टेक्स्ट-टू-स्पीच सेटिंग में English (India) वॉइस डेटा इंस्टॉल करें।',
+              'No en-IN voice is available yet. To get an Indian accent, install English (India) voice data in Android text-to-speech settings.'
+            )
+          }}
+        </p>
+      }
+      <p class="reader-voice-help">
+        {{
+          lang.t(
+            'Android पर: Settings → Accessibility → Text-to-speech output → अपने इंजन की सेटिंग → Install voice data → English (India)।',
+            'Android: Settings → Accessibility → Text-to-speech output → your engine settings → Install voice data → English (India).'
+          )
+        }}
+      </p>
       <button
-        class="category-chip"
+        class="reader-voice-refresh"
         type="button"
-        [class.active]="category === activeCategory()"
-        [attr.aria-pressed]="category === activeCategory()"
-        (click)="selectCategory(category)"
+        [disabled]="reader.voicesLoading()"
+        (click)="refreshReaderVoices()"
       >
+        {{ lang.t('इंस्टॉल की गई आवाज़ें फिर से खोजें', 'Refresh installed voices') }}
+      </button>
+      @if (reader.voicesLoading()) {
+        <p class="refreshing-note" role="status">
+          {{ lang.t('आवाज़ें लोड हो रही हैं…', 'Loading available voices…') }}
+        </p>
+      } @else if (reader.voicesLoaded() && reader.voices().length === 0) {
+        <p class="refreshing-note" role="status">
+          {{ lang.t('कोई अतिरिक्त आवाज़ नहीं मिली। डिवाइस की डिफ़ॉल्ट आवाज़ इस्तेमाल होगी।', 'No extra voices found. The device default will be used.') }}
+        </p>
+      }
+      @if (readerError()) {
+        <p class="refreshing-note" role="status">{{ readerError() }}</p>
+      }
+    </section>
+  }
+
+  <nav class="category-strip" [attr.aria-label]="lang.t('समाचार श्रेणियां', 'News categories')">
+    <button class="category-chip" [class.active]="!topNews() && activeCategory() === 'सभी'"
+      [attr.aria-pressed]="!topNews() && activeCategory() === 'सभी'" (click)="selectCategory('सभी')">
+      {{ lang.t('सभी', 'All') }}
+    </button>
+    <button class="category-chip" [class.active]="topNews()" [attr.aria-pressed]="topNews()" (click)="selectCategory('top')">
+      {{ lang.t('प्रमुख खबरें', 'Top news') }}
+    </button>
+    @for (category of quickTopics; track category) {
+      <button class="category-chip" [class.active]="activeCategory() === category"
+        [attr.aria-pressed]="activeCategory() === category" (click)="selectCategory(category)">
         {{ label(category) }}
       </button>
     }
@@ -64,8 +171,8 @@
       [attr.aria-expanded]="topics()"
       (click)="toggleTopics()"
     >
-      <span aria-hidden="true">⚙</span>
-      {{ lang.t('पसंद', 'Personalize') }}
+      <span aria-hidden="true">☰</span>
+      {{ lang.t('सभी विषय', 'All topics') }}
     </button>
   </nav>
 
@@ -111,41 +218,6 @@
           }
         }
       </div>
-      <div class="topics-heading">
-        <div>
-          <h2>{{ lang.t('समाचार सुनने की आवाज़', 'News reader voice') }}</h2>
-          <p>
-            {{ lang.t('अपने डिवाइस पर उपलब्ध आवाज़ चुनें।', 'Choose a voice available on this device.') }}
-          </p>
-        </div>
-      </div>
-      <div class="topic-option">
-        <select
-          id="reader-voice"
-          class="topic-select"
-          [value]="reader.selectedVoices()[lang.language()]"
-          [disabled]="reader.voicesLoading()"
-          [attr.aria-label]="lang.t('समाचार सुनने की आवाज़', 'News reader voice')"
-          (change)="changeReaderVoice($event)"
-        >
-          <option value="">{{ lang.t('डिवाइस की डिफ़ॉल्ट आवाज़', 'Device default') }}</option>
-          @for (voice of reader.voicesFor(lang.language()); track voice.voiceURI) {
-            <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
-          }
-        </select>
-      </div>
-      @if (reader.voicesLoading()) {
-        <p class="refreshing-note" role="status">
-          {{ lang.t('आवाज़ें लोड हो रही हैं…', 'Loading available voices…') }}
-        </p>
-      } @else if (reader.voicesLoaded() && reader.voices().length === 0) {
-        <p class="refreshing-note" role="status">
-          {{ lang.t('कोई अतिरिक्त आवाज़ नहीं मिली। डिवाइस की डिफ़ॉल्ट आवाज़ इस्तेमाल होगी।', 'No extra voices found. The device default will be used.') }}
-        </p>
-      }
-      @if (readerError()) {
-        <p class="refreshing-note" role="status">{{ readerError() }}</p>
-      }
     </section>
   }
 
@@ -157,8 +229,6 @@
       </button>
     </div>
   }
-
-  <app-trending [articles]="articles()" [topic]="label(activeCategory())" />
 
   @if (loading()) {
     <section class="story-grid" [attr.aria-label]="lang.t('खबरें लोड हो रही हैं', 'Loading news')">
@@ -206,13 +276,15 @@
                     role="img"
                     [attr.aria-label]="lang.t('समाचार चित्र: ', 'News illustration: ') + label(article.category)"
                   >
-                    <span class="placeholder-icon" aria-hidden="true">📰</span>
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                      <path d="M4 21h15a3 3 0 0 0 3-3V7h-4M4 21a2 2 0 0 1-2-2V3h16v15a3 3 0 0 0 3 3M5 8h10M5 12h10M5 16h6"/>
+                    </svg>
                     <span class="placeholder-category">{{ label(article.category) }}</span>
                   </div>
               }
               <div class="story-content">
                 <div class="story-meta">
-                  <span class="story-category">{{ label(article.category) }}</span>
+                  @if (article.imageUrl) { <span class="story-category">{{ label(article.category) }}</span> }
                   <time [attr.datetime]="article.publishedAt">
                     {{ article.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
                   </time>
@@ -277,7 +349,7 @@
             <button
               class="refresh-button carousel-button"
               type="button"
-              [disabled]="loadingMore() || (currentIndex() === displayArticles().length - 1 && !hasMore())"
+              [disabled]="loadingMore() || (currentIndex() === displayArticles().length - 1 && (topNews() || !hasMore()))"
               [attr.aria-label]="lang.t('अगली खबर', 'Next story')"
               (click)="nextArticle()"
             >
@@ -294,6 +366,7 @@
         </section>
       }
     </section>
+    @if (!topNews()) { <app-trending [articles]="articles()" /> }
   } @else {
     <section class="empty-state">
       <span class="empty-icon" aria-hidden="true">📰</span>

@@ -1,0 +1,1 @@
+import{b as o}from"./chunk-FFGOLMIO.js";import"./chunk-7CGTOI24.js";var n=(function(e){return e[e.Flush=0]="Flush",e[e.Add=1]="Add",e})(n||{});var p=o("TextToSpeech",{web:()=>import("./chunk-LGH4DIPP.js").then(e=>new e.TextToSpeechWeb)});"speechSynthesis"in window&&window.speechSynthesis;export{n as QueueStrategy,p as TextToSpeech};

@@ -60,6 +60,18 @@ describe('NewsReaderService', () => {
     expect(service.activeArticleId()).toBeNull();
   });
 
+  it('uses the Indian English locale when reading English with the device voice', async () => {
+    speechSynthesis.speak.mockImplementation((utterance) => {
+      currentUtterance = utterance;
+      utterance.onend?.({} as SpeechSynthesisEvent);
+    });
+
+    await service.toggle({ ...article, id: 'english-story', language: 'en' });
+
+    expect(currentUtterance?.lang).toBe('en-IN');
+    expect(currentUtterance?.voice).toBeNull();
+  });
+
   it('uses and saves a selected voice for its language', async () => {
     const voice: SpeechSynthesisVoice = {
       default: false,

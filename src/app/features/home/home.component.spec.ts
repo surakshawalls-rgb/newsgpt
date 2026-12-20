@@ -1,3 +1,6 @@
+import { provideRouter, Router } from '@angular/router';
+import { registerLocaleData } from '@angular/common';
+import localeHi from '@angular/common/locales/hi';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
@@ -24,6 +27,7 @@ describe('HomeComponent carousel', () => {
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [
+        provideRouter([]),
         {
           provide: NewsService,
           useValue: {
@@ -58,6 +62,10 @@ describe('HomeComponent carousel', () => {
             stop: vi.fn().mockResolvedValue(undefined),
             voicesLoaded: signal(false),
             voicesLoading: signal(false),
+            voices: signal([]),
+            selectedVoices: signal({ hi: '', en: '' }),
+            voicesFor: () => [],
+            hasVoiceForLocale: () => false,
             loadVoices: vi.fn().mockResolvedValue(undefined),
             selectVoice: vi.fn(),
           },
@@ -80,6 +88,43 @@ describe('HomeComponent carousel', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     fixture.destroy();
+  });
+
+  it('switches between ranked headlines, local news and the full feed by URL', async () => {
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    component.articles.set(Array.from({ length: 8 }, (_, i) => ({
+      ...article(String(i)), breaking: i === 7,
+    })));
+    component.currentIndex.set(3);
+    component.hasMore.set(true);
+    await router.navigateByUrl('/?topic=top');
+    expect(component.currentIndex()).toBe(0);
+    expect(component.displayArticles()).toHaveLength(5);
+    expect(component.currentArticle()?.id).toBe('7');
+    component.currentIndex.set(4);
+    const load = vi.spyOn(component, 'loadMore');
+    component.nextArticle();
+    expect(load).not.toHaveBeenCalled();
+    await router.navigateByUrl('/?topic=local-news');
+    expect(component.activeCategory()).toBe('स्थानीय समाचार');
+    expect(component.topNews()).toBe(false);
+    await router.navigateByUrl('/');
+    expect(component.displayArticles()).toHaveLength(8);
+  });
+
+  it('keeps trending links collapsed outside the swipe area', () => {
+    registerLocaleData(localeHi, 'hi-IN');
+    fixture.componentInstance.loading.set(false);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const panel = root.querySelector('app-trending details') as HTMLDetailsElement;
+    expect(panel.open).toBe(false);
+    expect(panel.closest('.carousel-stage')).toBeNull();
+    panel.querySelector('summary')!.click();
+    expect(panel.open).toBe(true);
+    expect(panel.querySelectorAll('a').length).toBeGreaterThan(0);
+    expect(fixture.componentInstance.currentIndex()).toBe(0);
   });
 
   it('moves to the next story on a left swipe and the previous story on a right swipe', () => {
@@ -172,12 +217,47 @@ describe('HomeComponent carousel', () => {
     expect(component.reader.toggle).toHaveBeenCalledWith(articleToRead);
   });
 
-  it('loads device voices when opening personalization', () => {
+  it('loads device voices when opening reader settings', () => {
     const component = fixture.componentInstance;
 
-    component.toggleTopics();
+    component.toggleReaderSettings();
 
     expect(component.reader.loadVoices).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Indian English available in reader settings while the interface is in Hindi', () => {
+    const component = fixture.componentInstance;
+    component.articles.set([]);
+    component.toggleReaderSettings();
+    fixture.detectChanges();
+
+    const englishVoice = fixture.nativeElement.querySelector(
+      '#reader-voice-en option[value=""]',
+    ) as HTMLOptionElement;
+
+    expect(englishVoice.textContent).toContain('en-IN');
+  });
+
+  it('can refresh the voice list after a device voice is installed', () => {
+    const component = fixture.componentInstance;
+
+    component.refreshReaderVoices();
+
+    expect(component.reader.loadVoices).toHaveBeenCalledWith(true);
+  });
+
+  it('closes the voice panel from its close button', () => {
+    const component = fixture.componentInstance;
+    component.articles.set([]);
+    component.toggleReaderSettings();
+    fixture.detectChanges();
+
+    const closeButton = fixture.nativeElement.querySelector(
+      '#reader-voice-panel .close-topics',
+    ) as HTMLButtonElement;
+    closeButton.click();
+
+    expect(component.readerSettings()).toBe(false);
   });
 });
 

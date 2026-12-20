@@ -4,8 +4,8 @@
   <section class="language-screen">
     <h1>NewsGPT</h1>
     <p>अपनी भाषा चुनें / Choose your language</p>
-    <button (click)="chooseLanguage('hi')">हिन्दी</button>
-    <button (click)="chooseLanguage('en')">English</button>
+    <button class="ui-button ui-button-primary" (click)="chooseLanguage('hi')">हिन्दी</button>
+    <button class="ui-button ui-button-primary" (click)="chooseLanguage('en')">English</button>
   </section>
 } @else if (lang.ready() && lang.selected() && location.ready() && location.promptVisible()) {
   <section class="language-screen location-screen" aria-labelledby="location-title">
@@ -50,7 +50,7 @@
       <p class="location-error" role="alert">{{ location.error() }}</p>
     }
     @if (location.status() !== 'locating' && location.status() !== 'resolving') {
-      <button type="button" (click)="location.requestLocation()">
+      <button class="ui-button ui-button-primary" type="button" (click)="location.requestLocation()">
         {{
           location.status() === 'error'
             ? lang.t('फिर से प्रयास करें', 'Try again')
@@ -58,11 +58,11 @@
         }}
       </button>
       @if (location.area()) {
-        <button class="location-secondary" type="button" (click)="location.keepCurrentArea()">
+        <button class="ui-button ui-button-secondary location-secondary" type="button" (click)="location.keepCurrentArea()">
           {{ lang.t('मौजूदा जिला जारी रखें', 'Keep current district') }}
         </button>
       } @else {
-        <button class="location-secondary" type="button" (click)="location.skipLocation()">
+        <button class="ui-button ui-button-secondary location-secondary" type="button" (click)="location.skipLocation()">
           {{ lang.t('अभी नहीं — भदोही की खबरें दिखाएं', 'Not now — show Bhadohi news') }}
         </button>
       }
@@ -77,44 +77,73 @@
     </a>
   </section>
 } @else if (lang.ready() && lang.selected() && location.ready()) {
-  <header class="topbar">
+  <ng-template #brand>
     <a class="brand" routerLink="/">
       <span class="brand-mark">N</span>{{ lang.t('न्यूज़ जीपीटी', 'NewsGPT') }}
     </a>
-    <nav class="desktop-nav">
-      <a routerLink="/">{{ lang.t('होम', 'Home') }}</a>
-      <a routerLink="/reels">{{ lang.t('रील्स', 'Reels') }}</a>
-      <a routerLink="/search">{{ lang.t('खोज', 'Search') }}</a>
-      <a routerLink="/saved">{{ lang.t('सहेजी खबरें', 'Saved news') }}</a>
+  </ng-template>
+  <ng-template #navigation>
+    @for (link of links; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon"/></svg>
+        <small>{{ lang.t(link.hi, link.en) }}</small>
+      </a>
+    }
+  </ng-template>
+  <ng-template #menu>
+    <a class="top-link" routerLink="/" [queryParams]="{topic: 'top'}" routerLinkActive="active"
+       ariaCurrentWhenActive="page" (click)="drawer.close()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17l7-7 4 4 9-10m-7 0h7v7"/></svg>
+      {{ lang.t('प्रमुख खबरें', 'Top news') }}
+    </a>
+    <h3>{{ lang.t('समाचार श्रेणियां', 'News topics') }}</h3>
+    <nav class="sections">
+      @for (section of sections; track section.key) {
+        <a routerLink="/" [queryParams]="{topic: section.key}" routerLinkActive="active"
+           ariaCurrentWhenActive="page" (click)="drawer.close()">{{ lang.t(section.hi, section.en) }}</a>
+      }
     </nav>
-    <button
-      class="location-button"
-      type="button"
-      [attr.aria-label]="lang.t('स्थानीय समाचार का जिला बदलें', 'Change local news district')"
-      (click)="location.openPrompt()"
-    >
-      <span aria-hidden="true">⌖</span>
-      <span class="location-name">{{ location.area()?.district ?? lang.t('भदोही', 'Bhadohi') }}</span>
-    </button>
-    <button
-      class="language-button"
-      type="button"
-      [attr.aria-label]="lang.language() === 'hi' ? 'वर्तमान भाषा हिन्दी, English पर जाएं' : 'Current language English, switch to Hindi'"
-      (click)="lang.choose(lang.language() === 'hi' ? 'en' : 'hi')"
-    >
-      {{ lang.language() === 'hi' ? 'हिन्दी → English' : 'English → हिन्दी' }}
-    </button>
-    <button class="language-button login-button" type="button" (click)="openLogin()">
-      {{ lang.t('लॉगिन', 'Login') }}
-    </button>
+    <div class="preferences">
+      <button (click)="drawer.close(); location.openPrompt()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>
+        {{ location.area()?.district ?? lang.t('जिला चुनें', 'Choose district') }}
+      </button>
+      <a routerLink="/login" (click)="drawer.close()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0"/></svg>
+        {{ lang.t('लॉगिन', 'Login') }}
+      </a>
+      <div class="languages" role="group" aria-label="भाषा / Language">
+        <button [attr.aria-pressed]="lang.language() === 'hi'" (click)="lang.choose('hi')">हिन्दी</button>
+        <button [attr.aria-pressed]="lang.language() === 'en'" (click)="lang.choose('en')">English</button>
+      </div>
+    </div>
+  </ng-template>
+  <aside class="rail">
+    <ng-container [ngTemplateOutlet]="brand" />
+    <nav class="primary"><ng-container [ngTemplateOutlet]="navigation" /></nav>
+    <ng-container [ngTemplateOutlet]="menu" />
+  </aside>
+  <header class="topbar">
+    <ng-container [ngTemplateOutlet]="brand" />
+    <button (click)="drawer.showModal()" aria-haspopup="dialog">☰ {{ lang.t('मेन्यू', 'Menu') }}</button>
   </header>
-  <router-outlet />
+  <div class="workspace"><router-outlet /></div>
   <nav class="mobile-nav">
-    <a routerLink="/">⌂<small>{{ lang.t('होम', 'Home') }}</small></a>
-    <a routerLink="/reels">▷<small>{{ lang.t('रील्स', 'Reels') }}</small></a>
-    <a routerLink="/search">⌕<small>{{ lang.t('खोज', 'Search') }}</small></a>
-    <a routerLink="/saved">☆<small>{{ lang.t('सहेजी', 'Saved') }}</small></a>
+    <ng-container [ngTemplateOutlet]="navigation" />
+    <button (click)="drawer.showModal()" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      <small>{{ lang.t('और', 'More') }}</small>
+    </button>
   </nav>
+  <dialog #drawer aria-labelledby="drawer-title" (click)="ifBackdrop($event, drawer)">
+    <div class="sheet">
+      <header>
+        <h2 id="drawer-title">{{ lang.t('मेन्यू', 'Menu') }}</h2>
+        <button (click)="drawer.close()" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
+      </header>
+      <ng-container [ngTemplateOutlet]="menu" />
+    </div>
+  </dialog>
 } @else {
   <p class="language-screen">NewsGPT…</p>
 }

@@ -16,7 +16,7 @@ import { LanguageService } from '../../core/services/language.service';
     </article>
   `,
   styles: [
-    `.box{padding:20px;border:1px solid #dde6e2;border-radius:10px;background:white}h1{margin:0 0 12px;font-size:22px}li{margin:8px 0;line-height:1.5;color:#33433e}`,
+    `.box{padding:20px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-surface);box-shadow:var(--shadow-card)}h1{margin:0 0 12px;font-size:22px;color:var(--color-ink)}li{margin:8px 0;line-height:1.6;color:var(--color-muted)}`,
   ],
 })
 export class ReporterGuidelinesComponent {
