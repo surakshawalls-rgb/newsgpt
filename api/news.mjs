@@ -1,17 +1,10 @@
-// TEMPORARY diagnostic version: shows the real error in the browser instead of a blank 500 page.
 export default async function handler(request, response) {
   try {
     await run(request, response);
   } catch (error) {
-    response.writeHead(500, { 'Content-Type': 'application/json' });
-    response.end(
-      JSON.stringify({
-        crashed: true,
-        message: String(error?.message ?? error),
-        stack: String(error?.stack ?? '').split('\n').slice(0, 6),
-        node: process.version,
-      }),
-    );
+    console.error('news api failed', error);
+    response.writeHead(502, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ error: 'News provider is unavailable.' }));
   }
 }
 
