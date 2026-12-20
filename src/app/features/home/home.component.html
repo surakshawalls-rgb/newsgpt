@@ -62,7 +62,7 @@
       class="personalize-button"
       type="button"
       [attr.aria-expanded]="topics()"
-      (click)="topics.set(!topics())"
+      (click)="toggleTopics()"
     >
       <span aria-hidden="true">⚙</span>
       {{ lang.t('पसंद', 'Personalize') }}
@@ -111,6 +111,41 @@
           }
         }
       </div>
+      <div class="topics-heading">
+        <div>
+          <h2>{{ lang.t('समाचार सुनने की आवाज़', 'News reader voice') }}</h2>
+          <p>
+            {{ lang.t('अपने डिवाइस पर उपलब्ध आवाज़ चुनें।', 'Choose a voice available on this device.') }}
+          </p>
+        </div>
+      </div>
+      <div class="topic-option">
+        <select
+          id="reader-voice"
+          class="topic-select"
+          [value]="reader.selectedVoices()[lang.language()]"
+          [disabled]="reader.voicesLoading()"
+          [attr.aria-label]="lang.t('समाचार सुनने की आवाज़', 'News reader voice')"
+          (change)="changeReaderVoice($event)"
+        >
+          <option value="">{{ lang.t('डिवाइस की डिफ़ॉल्ट आवाज़', 'Device default') }}</option>
+          @for (voice of reader.voicesFor(lang.language()); track voice.voiceURI) {
+            <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
+          }
+        </select>
+      </div>
+      @if (reader.voicesLoading()) {
+        <p class="refreshing-note" role="status">
+          {{ lang.t('आवाज़ें लोड हो रही हैं…', 'Loading available voices…') }}
+        </p>
+      } @else if (reader.voicesLoaded() && reader.voices().length === 0) {
+        <p class="refreshing-note" role="status">
+          {{ lang.t('कोई अतिरिक्त आवाज़ नहीं मिली। डिवाइस की डिफ़ॉल्ट आवाज़ इस्तेमाल होगी।', 'No extra voices found. The device default will be used.') }}
+        </p>
+      }
+      @if (readerError()) {
+        <p class="refreshing-note" role="status">{{ readerError() }}</p>
+      }
     </section>
   }
 
@@ -195,6 +230,14 @@
                   <div class="story-actions">
                     <button
                       type="button"
+                      [attr.aria-pressed]="reader.activeArticleId() === article.id"
+                      [attr.aria-label]="reader.activeArticleId() === article.id ? lang.t('पढ़ना बंद करें', 'Stop reading') : lang.t('खबर सुनें', 'Listen to story')"
+                      (click)="toggleReader(article)"
+                    >
+                      {{ reader.activeArticleId() === article.id ? '■' : '▶' }}
+                    </button>
+                    <button
+                      type="button"
                       [attr.aria-pressed]="bookmarks.has(article.id)"
                       [attr.aria-label]="bookmarks.has(article.id) ? lang.t('सहेजा गया', 'Saved') : lang.t('खबर सहेजें', 'Save story')"
                       (click)="bookmarks.toggle(article)"
@@ -210,6 +253,9 @@
                     </button>
                   </div>
                 </div>
+                @if (readerError()) {
+                  <p class="refreshing-note" role="status">{{ readerError() }}</p>
+                }
               </div>
             </article>
           </div>

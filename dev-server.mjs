@@ -25,7 +25,7 @@ api.get('/api/news', async (request, response) => {
     offset,
     request.query['fresh'] === '1',
   );
-  response.setHeader('Cache-Control', 'public, max-age=60');
+  response.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=60');
   response.status(result.status).json(result.body);
 });
 

@@ -8,6 +8,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { NewsPage, NewsService } from '../../core/services/news.service';
 import { LocationService } from '../../core/services/location.service';
 import { TopicPreferencesService } from '../../core/services/topic-preferences.service';
+import { NewsReaderService } from '../../core/services/news-reader.service';
 import { HomeComponent } from './home.component';
 
 describe('HomeComponent carousel', () => {
@@ -49,6 +50,18 @@ describe('HomeComponent carousel', () => {
           useValue: { ready: signal(false), topics: signal([]), toggle: () => {} },
         },
         { provide: BookmarkService, useValue: { has: () => false, toggle: () => {} } },
+        {
+          provide: NewsReaderService,
+          useValue: {
+            activeArticleId: signal(null),
+            toggle: vi.fn().mockResolvedValue(undefined),
+            stop: vi.fn().mockResolvedValue(undefined),
+            voicesLoaded: signal(false),
+            voicesLoading: signal(false),
+            loadVoices: vi.fn().mockResolvedValue(undefined),
+            selectVoice: vi.fn(),
+          },
+        },
         {
           provide: LocationService,
           useValue: {
@@ -149,6 +162,22 @@ describe('HomeComponent carousel', () => {
 
     expect(component.isOnline()).toBe(true);
     expect(lastPageRequest?.category).toBe('सभी');
+  });
+
+  it('starts reading the selected story', () => {
+    const component = fixture.componentInstance;
+    const articleToRead = article('listen');
+    component.toggleReader(articleToRead);
+
+    expect(component.reader.toggle).toHaveBeenCalledWith(articleToRead);
+  });
+
+  it('loads device voices when opening personalization', () => {
+    const component = fixture.componentInstance;
+
+    component.toggleTopics();
+
+    expect(component.reader.loadVoices).toHaveBeenCalledOnce();
   });
 });
 

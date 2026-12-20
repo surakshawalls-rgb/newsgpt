@@ -22,6 +22,7 @@ import { NewsArticle, NEWS_CATEGORIES, NewsCategory } from '../../core/models/ne
 import { BookmarkService } from '../../core/services/bookmark.service';
 import { TopicPreferencesService } from '../../core/services/topic-preferences.service';
 import { LocationService } from '../../core/services/location.service';
+import { NewsReaderService } from '../../core/services/news-reader.service';
 import { TrendingSectionComponent } from './trending-section.component';
 
 @Component({
@@ -40,6 +41,7 @@ export class HomeComponent implements OnDestroy {
   readonly lang = inject(LanguageService);
   readonly location = inject(LocationService);
   readonly bookmarks = inject(BookmarkService);
+  readonly reader = inject(NewsReaderService);
   readonly preferences = inject(TopicPreferencesService);
   readonly categories = NEWS_CATEGORIES;
   readonly skeletonCards = [0, 1, 2, 3, 4, 5];
@@ -53,6 +55,7 @@ export class HomeComponent implements OnDestroy {
   readonly hasMore = signal(false);
   readonly loadingMore = signal(false);
   readonly retryMore = signal(false);
+  readonly readerError = signal('');
   readonly nextOffset = signal(0);
   readonly topics = signal(false);
   readonly lastUpdated = signal<Date | null>(null);
@@ -103,9 +106,15 @@ export class HomeComponent implements OnDestroy {
     this.request?.unsubscribe();
     this.moreRequest?.unsubscribe();
     if (this.refreshInterval) clearInterval(this.refreshInterval);
+    if (this.reader.activeArticleId()) {
+      void this.reader.stop().catch((error: unknown) => {
+        console.error('Could not stop the news reader.', error);
+      });
+    }
   }
 
   reload(reset = false): void {
+    if (reset) this.stopReader();
     this.request?.unsubscribe();
     this.moreRequest?.unsubscribe();
     const category = this.activeCategory();
@@ -162,9 +171,41 @@ export class HomeComponent implements OnDestroy {
   }
 
   selectCategory(category: NewsCategory): void {
+    this.stopReader();
     this.topics.set(false);
     this.currentIndex.set(0);
     this.activeCategory.set(category);
+  }
+
+  toggleTopics(): void {
+    this.topics.update((open) => !open);
+    if (this.topics() && !this.reader.voicesLoaded() && !this.reader.voicesLoading()) {
+      void this.reader.loadVoices().catch((error: unknown) => {
+        console.error('Could not load available speech voices.', error);
+        this.readerError.set(
+          this.lang.t(
+            'इस डिवाइस की आवाज़ों को लोड नहीं किया जा सका।',
+            'Could not load this device’s available voices.',
+          ),
+        );
+      });
+    }
+  }
+
+  changeReaderVoice(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    try {
+      this.reader.selectVoice(this.lang.language(), event.target.value);
+      this.readerError.set('');
+    } catch (error) {
+      console.error('Could not select the speech voice.', error);
+      this.readerError.set(
+        this.lang.t(
+          'इस आवाज़ को चुना नहीं जा सका।',
+          'That voice could not be selected.',
+        ),
+      );
+    }
   }
 
   togglePreference(category: NewsCategory): void {
@@ -172,11 +213,15 @@ export class HomeComponent implements OnDestroy {
   }
 
   previousArticle(): void {
-    this.currentIndex.update((index) => Math.max(0, index - 1));
+    if (this.currentIndex() > 0) {
+      this.stopReader();
+      this.currentIndex.update((index) => index - 1);
+    }
   }
 
   nextArticle(): void {
     if (this.loadingMore()) return;
+    this.stopReader();
     if (this.currentIndex() < this.displayArticles().length - 1) {
       this.currentIndex.update((index) => index + 1);
     } else if (this.hasMore()) {
@@ -277,5 +322,28 @@ export class HomeComponent implements OnDestroy {
     } else {
       void navigator.clipboard?.writeText(article.sourceUrl).catch(() => {});
     }
+  }
+
+  toggleReader(article: NewsArticle): void {
+    this.readerError.set('');
+    void this.reader.toggle(article).catch((error: unknown) => {
+      console.error('Could not read the selected news story.', error);
+      this.readerError.set(
+        this.lang.t(
+          'इस खबर को पढ़ने के लिए टेक्स्ट-टू-स्पीच सुविधा उपलब्ध नहीं है।',
+          'Text-to-speech is unavailable for this story on this device.',
+        ),
+      );
+    });
+  }
+
+  private stopReader(): void {
+    if (!this.reader.activeArticleId()) return;
+    void this.reader.stop().catch((error: unknown) => {
+      console.error('Could not stop the news reader.', error);
+      this.readerError.set(
+        this.lang.t('रीडर बंद नहीं हो सका।', 'The news reader could not be stopped.'),
+      );
+    });
   }
 }

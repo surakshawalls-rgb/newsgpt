@@ -12,6 +12,7 @@ npm run build:web
 npm run build:android
 npx cap sync android
 npm test
+npm run test:server
 ```
 
 ## Android
@@ -51,7 +52,9 @@ Seed and review both Hindi and English topics before enabling `supabase/setup/sc
 
 The application reads published rows from Supabase. If PostgREST reports PGRST205 because `news_articles` is missing, it temporarily falls back to the same-origin `/api/news` provider, using language- and category-specific searches. This fallback is not persisted; the Supabase migrations are still required for database-backed feeds. `fetch-gdelt` is a legacy function name: scheduled ingestion currently uses Google News RSS and stores attributed headlines, publisher links and optional images. It does not fabricate article summaries or fetch full article text.
 
-The feed shows available results rather than forcing every topic to 30 stories. It reads up to 80 published rows from Supabase and reveals 12 cards at a time. Device localStorage provides cache-first startup for up to 24 hours, while the app refreshes every 60 seconds when visible and online. The same-origin provider proxy caches successful results for five minutes and can serve last-known results for up to 24 hours after expiry during provider outages or rate limits. Provider fallback results are not written to Supabase; durable storage requires the migrations, Edge Function secrets and scheduled ingestion described above.
+The feed shows available results rather than forcing every topic to 30 stories. It reads up to 80 published rows from Supabase and reveals 12 cards at a time. Device localStorage provides cache-first startup for up to 24 hours, while the app refreshes every 60 seconds when visible and online. The same-origin provider proxy caches results for five minutes and can serve last-known results for up to 24 hours after expiry during provider outages or rate limits. If Google News returns a valid empty feed while GDELT is rate-limited, the API returns that empty feed instead of a provider error; failed API responses are not cached by clients. Provider fallback results are not written to Supabase; durable storage requires the migrations, Edge Function secrets and scheduled ingestion described above.
+
+The story card's listen button reads its headline and any available summary using the device's text-to-speech voice in Hindi or English. Use **Personalize → News reader voice** to choose an installed voice; the choice is saved separately for Hindi and English. Available voices depend on the device's speech engine. It uses `@capacitor-community/text-to-speech` on Android/iOS and the browser SpeechSynthesis API on web. News headlines do not include full article text, so the reader does not read the linked publisher's full story.
 
 ## Deployment
 

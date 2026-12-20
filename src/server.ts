@@ -40,7 +40,7 @@ app.get('/api/news', async (req, res, next) => {
 
   try {
     const result = await getNewsFromProvider(query, language, offset, req.query['fresh'] === '1');
-    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=60');
     res.status(result.status).json(result.body);
   } catch (error) {
     next(error);

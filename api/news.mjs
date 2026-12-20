@@ -3,7 +3,10 @@ export default async function handler(request, response) {
     await run(request, response);
   } catch (error) {
     console.error('news api failed', error);
-    response.writeHead(502, { 'Content-Type': 'application/json' });
+    response.writeHead(502, {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json',
+    });
     response.end(JSON.stringify({ error: 'News provider is unavailable.' }));
   }
 }

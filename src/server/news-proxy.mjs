@@ -6,6 +6,7 @@ const REQUEST_INTERVAL_MS = 1500;
 // A requested refresh may skip the cache, but not more often than this.
 const MIN_REFRESH_AGE_MS = 60 * 1000;
 const PAGE_SIZE = 100;
+const PROVIDER_TIMEOUT_MS = 8_000;
 
 const cache = new Map();
 const inFlight = new Map();
@@ -41,8 +42,9 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = 
     const delay = scheduledAt - Date.now();
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
 
+    let localizedNews = null;
     try {
-      const localizedNews = await tryGoogleNews(normalizedQuery, language, offset);
+      localizedNews = await tryGoogleNews(normalizedQuery, language, offset);
       if (localizedNews?.articles.length) {
         cacheResponse(cacheKey, localizedNews);
         return { status: 200, body: localizedNews };
@@ -57,8 +59,13 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = 
         sort: 'datedesc',
         timespan: '7d',
       });
-      const response = await fetch(`${GDELT_URL}?${params.toString()}`);
+      const response = await fetch(`${GDELT_URL}?${params.toString()}`, {
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      });
       if (!response.ok) {
+        if (localizedNews) {
+          return cachedNewsFallback(cacheKey, localizedNews);
+        }
         return staleOrResponse(cacheKey, {
           status: response.status,
           body: {
@@ -84,10 +91,8 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = 
       cacheResponse(cacheKey, body);
       return { status: 200, body };
     } catch {
-      const retryNews = await tryGoogleNews(normalizedQuery, language, offset);
-      if (retryNews?.articles.length) {
-        cacheResponse(cacheKey, retryNews);
-        return { status: 200, body: retryNews };
+      if (localizedNews) {
+        return cachedNewsFallback(cacheKey, localizedNews);
       }
       return staleOrResponse(cacheKey, {
         status: 502,
@@ -144,6 +149,12 @@ function staleOrResponse(cacheKey, response) {
     : response;
 }
 
+function cachedNewsFallback(cacheKey, body) {
+  const response = staleOrResponse(cacheKey, { status: 200, body });
+  cacheResponse(cacheKey, response.body);
+  return response;
+}
+
 async function fetchGoogleNews(query, language, offset) {
   const params = new URLSearchParams({
     q: `${query} when:7d`,
@@ -152,7 +163,9 @@ async function fetchGoogleNews(query, language, offset) {
     ceid: `IN:${language}`,
     start: String(offset),
   });
-  const response = await fetch(`${GOOGLE_NEWS_URL}?${params.toString()}`);
+  const response = await fetch(`${GOOGLE_NEWS_URL}?${params.toString()}`, {
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  });
   if (!response.ok) return null;
 
   const xml = await response.text();

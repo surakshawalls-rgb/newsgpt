@@ -280,9 +280,7 @@ export class NewsService {
     const cleaned = area.district.replace(/["\\]/g, ' ').trim();
     const district = cleaned.replace(/\s+(district|जिला|जनपद)$/i, '').trim() || cleaned;
     const state = area.state.replace(/["\\]/g, ' ').trim();
-    return this.language.language() === 'hi'
-      ? `"${district}" ${state} समाचार OR "${district}" ${state} खबर`
-      : `"${district}" ${state} district news OR "${district}" local news`;
+    return `${district} ${state}`.trim();
   }
 
   search(query = 'भदोही'): Observable<NewsArticle[]> {

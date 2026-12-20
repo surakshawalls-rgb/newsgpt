@@ -84,20 +84,19 @@ describe('NewsService location-based local feed', () => {
     const service = TestBed.inject(NewsService);
     const http = TestBed.inject(HttpTestingController);
     let page: NewsPage | undefined;
-    const area = { district: 'Varanasi', state: 'Uttar Pradesh' };
+    const area = { district: 'Chennai District', state: 'Tamil Nadu' };
 
     service
       .getByCategoryPage('स्थानीय समाचार', 0, area)
       .subscribe((result) => (page = result));
     const request = http.expectOne((req) => req.url === '/api/news');
-    expect(request.request.params.get('query')).toContain('Varanasi');
-    expect(request.request.params.get('query')).toContain('Uttar Pradesh');
+    expect(request.request.params.get('query')).toBe('Chennai Tamil Nadu');
     expect(request.request.params.get('offset')).toBe('0');
     request.flush({
       articles: [
         {
-          title: 'Varanasi update',
-          url: 'https://example.com/varanasi',
+          title: 'Chennai update',
+          url: 'https://example.com/chennai',
           seendate: '20261209T120000Z',
         },
       ],
@@ -105,7 +104,7 @@ describe('NewsService location-based local feed', () => {
       nextOffset: 1,
     });
 
-    expect(page?.articles[0].location).toBe('Varanasi');
+    expect(page?.articles[0].location).toBe('Chennai District');
     expect(service.cacheKey('स्थानीय समाचार', area)).not.toBe(
       service.cacheKey('स्थानीय समाचार', { district: 'Bhadohi', state: 'Uttar Pradesh' }),
     );
