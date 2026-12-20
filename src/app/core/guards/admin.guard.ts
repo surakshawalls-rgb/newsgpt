@@ -6,10 +6,10 @@ import { AuthService } from '../services/auth.service';
 export const adminGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return (await auth.isAdminVerified()) ? true : router.createUrlTree(['/admin/login']);
+  return (await auth.isAdminVerified()) ? true : router.createUrlTree(['/login']);
 };
 
-/** Already-verified admins skip the login page. */
+/** Kept for the old /admin/login address, which now redirects to /login. */
 export const adminLoginGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);

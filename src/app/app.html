@@ -104,6 +104,9 @@
     >
       {{ lang.language() === 'hi' ? 'हिन्दी → English' : 'English → हिन्दी' }}
     </button>
+    <button class="language-button login-button" type="button" (click)="openLogin()">
+      {{ lang.t('लॉगिन', 'Login') }}
+    </button>
   </header>
   <router-outlet />
   <nav class="mobile-nav">

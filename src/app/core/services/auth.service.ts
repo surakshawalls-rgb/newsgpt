@@ -3,10 +3,15 @@ import { isPlatformBrowser } from '@angular/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { appConfig } from '../config/app.config';
 
+/** The one answer the database gives after sign-in. The app routes only by this. */
+export type AccountRole = 'admin' | 'reporter' | 'reporter_pending' | 'none';
+
 export type SignInResult =
   | { status: 'verify'; factorId: string }
   | { status: 'enroll' }
   | { status: 'done' }
+  | { status: 'reporter' }
+  | { status: 'pending' }
   | { status: 'denied' };
 
 export interface TotpEnrollment {
@@ -66,13 +71,47 @@ export class AuthService {
     return this.supabase;
   }
 
-  /** Password step. Non-admin accounts are signed out immediately with a generic result. */
+  /** The signed-in Supabase client, shared with the reporter and admin data services. */
+  get db(): SupabaseClient {
+    return this.client;
+  }
+
+  /**
+   * Asks the database for this account's role. If the role function is not installed yet
+   * (migration not applied), it falls back to the old admin-only check, so admin sign-in
+   * keeps working.
+   */
+  async getRole(): Promise<AccountRole> {
+    if (!this.supabase) return 'none';
+    const { data, error } = await this.supabase.rpc('get_my_role');
+    if (!error) {
+      return data === 'admin' || data === 'reporter' || data === 'reporter_pending' ? data : 'none';
+    }
+    const { data: hasRole, error: legacyError } = await this.supabase.rpc('has_admin_role');
+    return !legacyError && hasRole === true ? 'admin' : 'none';
+  }
+
+  /**
+   * Password step. The database decides the role:
+   *  - admin: continues to the authenticator-code step
+   *  - reporter: signed in, password only (the session is kept; the password never is)
+   *  - reporter_pending: signed out again, the caller shows "waiting for approval"
+   *  - anything else: signed out with the same generic answer as a wrong password
+   */
   async signIn(email: string, password: string): Promise<SignInResult> {
     const { error } = await this.client.auth.signInWithPassword({ email, password });
     if (error) return { status: 'denied' };
 
-    const { data: hasRole, error: roleError } = await this.client.rpc('has_admin_role');
-    if (roleError || hasRole !== true) {
+    const role = await this.getRole();
+    if (role === 'reporter') {
+      this.email.set(email);
+      return { status: 'reporter' };
+    }
+    if (role === 'reporter_pending') {
+      await this.signOut();
+      return { status: 'pending' };
+    }
+    if (role !== 'admin') {
       await this.signOut();
       return { status: 'denied' };
     }
@@ -123,6 +162,16 @@ export class AuthService {
     if (aal?.currentLevel !== 'aal2') return false;
     const { data, error } = await this.supabase.rpc('is_admin');
     if (error || data !== true) return false;
+    this.email.set(sessionData.session.user.email ?? '');
+    return true;
+  }
+
+  /** True only for a live session that the database says belongs to an approved reporter. */
+  async isReporterVerified(): Promise<boolean> {
+    if (!this.supabase) return false;
+    const { data: sessionData } = await this.supabase.auth.getSession();
+    if (!sessionData.session) return false;
+    if ((await this.getRole()) !== 'reporter') return false;
     this.email.set(sessionData.session.user.email ?? '');
     return true;
   }

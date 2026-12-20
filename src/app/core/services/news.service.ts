@@ -276,7 +276,9 @@ export class NewsService {
   }
 
   private localAreaQuery(area: LocalNewsArea): string {
-    const district = area.district.replace(/["\\]/g, ' ').trim();
+    // Map data often names an area "Chennai District", but news says just "Chennai".
+    const cleaned = area.district.replace(/["\\]/g, ' ').trim();
+    const district = cleaned.replace(/\s+(district|जिला|जनपद)$/i, '').trim() || cleaned;
     const state = area.state.replace(/["\\]/g, ' ').trim();
     return this.language.language() === 'hi'
       ? `"${district}" ${state} समाचार OR "${district}" ${state} खबर`

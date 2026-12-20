@@ -1,0 +1,90 @@
+<div class="wrap">
+  <h1>{{ heading() }}</h1>
+
+  @if (loading()) {
+    <p class="muted">{{ lang.t('लोड हो रहा है…', 'Loading…') }}</p>
+  } @else {
+    @if (rejectionReason()) {
+      <p class="rejected" role="status">
+        <strong>{{ lang.t('अस्वीकृति का कारण:', 'Reason for rejection:') }}</strong> {{ rejectionReason() }}
+      </p>
+    }
+
+    @if (previewing()) {
+      <article class="preview">
+        @if (imageUrl(); as src) {
+          <img [src]="src" alt="" />
+        }
+        <small>{{ topicLabel(category(), lang.language()) }} · {{ area() }} · {{ language() === 'hi' ? 'हिन्दी' : 'English' }}</small>
+        <h2>{{ headline() }}</h2>
+        <p class="body">{{ content() }}</p>
+      </article>
+      <div class="actions">
+        <button type="button" class="ghost" (click)="previewing.set(false)">{{ lang.t('← संपादन पर वापस', '← Back to editing') }}</button>
+      </div>
+    } @else {
+      <form class="form" (submit)="$event.preventDefault()">
+        <label for="headline">{{ lang.t('शीर्षक', 'Heading') }}</label>
+        <input id="headline" name="headline" type="text" maxlength="200" [disabled]="locked() || busy()"
+               [ngModel]="headline()" (ngModelChange)="headline.set($event)" />
+        <small class="count">{{ headline().trim().length }}/{{ limits.headlineMax }}</small>
+
+        <label for="content">{{ lang.t('पूरी खबर', 'Full text') }}</label>
+        <textarea id="content" name="content" rows="10" maxlength="20000" [disabled]="locked() || busy()"
+                  [ngModel]="content()" (ngModelChange)="content.set($event)"></textarea>
+        <small class="count">{{ content().trim().length }}/{{ limits.contentMax }} ({{ lang.t('कम से कम', 'minimum') }} {{ limits.contentMin }})</small>
+
+        <div class="row">
+          <div>
+            <label for="category">{{ lang.t('श्रेणी', 'Category') }}</label>
+            <select id="category" name="category" [disabled]="locked() || busy()"
+                    [ngModel]="category()" (ngModelChange)="category.set($event)">
+              @for (topic of topics; track topic) {
+                <option [value]="topic">{{ topicLabel(topic, lang.language()) }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="language">{{ lang.t('भाषा', 'Language') }}</label>
+            <select id="language" name="language" [disabled]="locked() || busy()"
+                    [ngModel]="language()" (ngModelChange)="language.set($event)">
+              <option value="hi">हिन्दी</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="area">{{ lang.t('क्षेत्र (जिला)', 'Area (district)') }}</label>
+        <input id="area" name="area" type="text" maxlength="80" [disabled]="locked() || busy() || areaFixed()"
+               [ngModel]="area()" (ngModelChange)="area.set($event)" />
+        @if (areaFixed()) {
+          <small class="count">{{ lang.t('आपका कवरेज क्षेत्र एडमिन ने तय किया है।', 'Your coverage area is set by an admin.') }}</small>
+        }
+
+        <label for="photo">{{ lang.t('फोटो (वैकल्पिक)', 'Photo (optional)') }}</label>
+        @if (imageUrl(); as src) {
+          <img class="thumb" [src]="src" alt="" />
+          <button type="button" class="ghost" (click)="removeImage()" [disabled]="locked() || busy()">{{ lang.t('फोटो हटाएँ', 'Remove photo') }}</button>
+        }
+        <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"
+               [disabled]="locked() || busy() || imageBusy()" (change)="onFile($event)" />
+        <small class="count">
+          {{ imageBusy() ? lang.t('फोटो तैयार हो रही है…', 'Preparing photo…') : lang.t('JPG, PNG या WebP। फोटो फोन पर छोटी की जाती है और उससे स्थान की जानकारी हटा दी जाती है।', 'JPG, PNG or WebP. The photo is shrunk on your phone and its location data is removed.') }}
+        </small>
+      </form>
+
+      <div class="actions">
+        <button type="button" class="ghost" (click)="previewing.set(true)" [disabled]="!valid()">{{ lang.t('पूर्वावलोकन', 'Preview') }}</button>
+        <button type="button" class="ghost" (click)="save(false)" [disabled]="locked() || busy() || imageBusy() || !valid()">{{ lang.t('ड्राफ्ट सहेजें', 'Save draft') }}</button>
+        <button type="button" class="main" (click)="save(true)" [disabled]="locked() || busy() || imageBusy() || !valid()">
+          {{ busy() ? lang.t('भेजा जा रहा है…', 'Sending…') : lang.t('समीक्षा के लिए भेजें', 'Submit for review') }}
+        </button>
+      </div>
+    }
+
+    @if (message()) {
+      <p [class]="messageIsError() ? 'msg error' : 'msg ok'" role="status">{{ message() }}</p>
+    }
+    <a class="back" routerLink="/reporter/stories">{{ lang.t('मेरी खबरें', 'My stories') }}</a>
+  }
+</div>

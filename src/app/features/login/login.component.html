@@ -1,0 +1,62 @@
+<main class="login-page">
+  <section class="card" aria-labelledby="login-title">
+    <div class="brand"><span>N</span> NewsGPT</div>
+
+    @switch (step()) {
+      @case ('credentials') {
+        <h1 id="login-title">{{ lang.t('साइन इन', 'Sign in') }}</h1>
+        <p class="hint">{{ lang.t('रिपोर्टर और स्टाफ के लिए। इस्तेमाल दर्ज किया जाता है।', 'For reporters and staff. Access is logged.') }}</p>
+        <form (submit)="submitCredentials($event)" autocomplete="on">
+          <label for="email">{{ lang.t('ईमेल', 'Email') }}</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+                 maxlength="254" required [(ngModel)]="email" [disabled]="busy()" />
+          <label for="password">{{ lang.t('पासवर्ड', 'Password') }}</label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 maxlength="128" required [(ngModel)]="password" [disabled]="busy()" />
+          <button type="submit" [disabled]="busy() || locked()">
+            {{ busy() ? lang.t('जाँच हो रही है…', 'Checking…') : locked() ? lang.t('रुकें ', 'Wait ') + waitSeconds() + 's' : lang.t('जारी रखें', 'Continue') }}
+          </button>
+        </form>
+        <a class="link" routerLink="/">{{ lang.t('← खबरों पर वापस', '← Back to news') }}</a>
+      }
+      @case ('pending') {
+        <h1 id="login-title">{{ lang.t('अनुमोदन की प्रतीक्षा', 'Waiting for approval') }}</h1>
+        <p class="hint">
+          {{ lang.t('आपका रिपोर्टर खाता अभी अनुमोदित नहीं हुआ है। अनुमोदन के बाद आप यहाँ से साइन इन कर पाएँगे।', 'Your reporter account has not been approved yet. Once it is, you can sign in here.') }}
+        </p>
+        <button type="button" class="link" (click)="cancel()">{{ lang.t('वापस जाएँ', 'Back') }}</button>
+      }
+      @case ('enroll') {
+        <h1 id="login-title">{{ lang.t('दो-चरणीय सत्यापन सेट करें', 'Set up two-step verification') }}</h1>
+        <p class="hint">{{ lang.t('इस कोड को authenticator ऐप (Google Authenticator, Aegis, 1Password) से स्कैन करें, फिर ऐप में दिखा 6 अंकों का कोड डालें।', 'Scan this code with an authenticator app (Google Authenticator, Aegis, 1Password), then enter the 6-digit code it shows.') }}</p>
+        @if (enrollment(); as e) {
+          <img class="qr" [src]="e.qrCode" alt="QR code for your authenticator app" width="180" height="180" />
+          <p class="hint">{{ lang.t('स्कैन नहीं हो रहा? यह कुंजी हाथ से डालें:', "Can't scan? Enter this key manually:") }}</p>
+          <code class="secret">{{ e.secret }}</code>
+        }
+        <ng-container *ngTemplateOutlet="codeForm" />
+      }
+      @case ('verify') {
+        <h1 id="login-title">{{ lang.t('दो-चरणीय सत्यापन', 'Two-step verification') }}</h1>
+        <p class="hint">{{ lang.t('अपने authenticator ऐप का 6 अंकों का कोड डालें।', 'Enter the 6-digit code from your authenticator app.') }}</p>
+        <ng-container *ngTemplateOutlet="codeForm" />
+      }
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+  </section>
+
+  <ng-template #codeForm>
+    <form (submit)="submitCode($event)">
+      <label for="code">{{ lang.t('सत्यापन कोड', 'Verification code') }}</label>
+      <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="7" pattern="[0-9 ]*" required [(ngModel)]="code" [disabled]="busy()" />
+      <button type="submit" [disabled]="busy() || locked()">
+        {{ busy() ? lang.t('जाँच हो रही है…', 'Verifying…') : locked() ? lang.t('रुकें ', 'Wait ') + waitSeconds() + 's' : lang.t('सत्यापित करें', 'Verify') }}
+      </button>
+      <button type="button" class="link" (click)="cancel()">{{ lang.t('रद्द करें और साइन आउट', 'Cancel and sign out') }}</button>
+    </form>
+  </ng-template>
+</main>

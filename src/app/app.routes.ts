@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { adminGuard, adminLoginGuard } from './core/guards/admin.guard';
+import { adminGuard } from './core/guards/admin.guard';
+import { loginGuard, reporterGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
   {
@@ -23,11 +24,12 @@ export const routes: Routes = [
       import('./features/saved/saved.component').then((m) => m.SavedComponent),
   },
   {
-    path: 'admin/login',
-    canActivate: [adminLoginGuard],
-    loadComponent: () =>
-      import('./features/admin/login/admin-login.component').then((m) => m.AdminLoginComponent),
+    path: 'login',
+    canActivate: [loginGuard],
+    loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
   },
+  // The old admin login address now leads to the shared login page.
+  { path: 'admin/login', redirectTo: 'login', pathMatch: 'full' },
   {
     path: 'admin',
     canActivate: [adminGuard],
@@ -55,13 +57,66 @@ export const routes: Routes = [
         path: 'news',
         data: { heading: 'News Management' },
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/admin/news/admin-news.component').then((m) => m.AdminNewsComponent),
       },
       {
         path: 'providers',
         data: { heading: 'News Provider' },
         loadComponent: () =>
           import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+      },
+      { path: '**', redirectTo: '' },
+    ],
+  },
+  {
+    path: 'reporter',
+    canActivate: [reporterGuard],
+    loadComponent: () =>
+      import('./features/reporter/reporter-shell.component').then((m) => m.ReporterShellComponent),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+      },
+      {
+        path: 'publish',
+        loadComponent: () =>
+          import('./features/reporter/reporter-publish.component').then(
+            (m) => m.ReporterPublishComponent,
+          ),
+      },
+      {
+        path: 'publish/:id',
+        loadComponent: () =>
+          import('./features/reporter/reporter-publish.component').then(
+            (m) => m.ReporterPublishComponent,
+          ),
+      },
+      {
+        path: 'stories',
+        loadComponent: () =>
+          import('./features/reporter/reporter-stories.component').then(
+            (m) => m.ReporterStoriesComponent,
+          ),
+      },
+      {
+        path: 'alerts',
+        loadComponent: () =>
+          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+      },
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+      },
+      {
+        path: 'guidelines',
+        loadComponent: () =>
+          import('./features/reporter/reporter-guidelines.component').then(
+            (m) => m.ReporterGuidelinesComponent,
+          ),
       },
       { path: '**', redirectTo: '' },
     ],

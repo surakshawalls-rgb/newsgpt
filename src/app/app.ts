@@ -8,6 +8,11 @@ import { appConfig } from './core/config/app.config';
 import { LocationService } from './core/services/location.service';
 import { PushNotificationService } from './core/services/push-notification.service';
 
+/** Pages that render without the public top bar and prompts. */
+function isStandalonePath(path: string): boolean {
+  return /^\/(admin|reporter|login)(?:[/?#]|$)/.test(path);
+}
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink],
@@ -21,17 +26,21 @@ export class App {
   private readonly push = inject(PushNotificationService);
   private readonly router = inject(Router);
 
-  /** Admin pages render alone, without the public language/location prompts and navigation. */
+  /** Admin, reporter and login pages render alone, without the public language/location prompts and navigation. */
   readonly isAdminRoute = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects.startsWith('/admin')),
+      map((event) => isStandalonePath(event.urlAfterRedirects)),
     ),
     {
       initialValue:
-        typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'),
+        typeof window !== 'undefined' && isStandalonePath(window.location.pathname),
     },
   );
+
+  openLogin(): void {
+    void this.router.navigateByUrl('/login');
+  }
 
   chooseLanguage(language: Language): void {
     this.lang.choose(language);

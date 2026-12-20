@@ -44,7 +44,8 @@ async function run(request, response) {
     url.searchParams.get('fresh') === '1',
   );
   response.writeHead(result.status, {
-    'Cache-Control': 'public, max-age=60',
+    // Errors are not cached, so a retry can succeed right away.
+    'Cache-Control': result.status === 200 ? 'public, max-age=60' : 'no-store',
     'Content-Type': 'application/json',
   });
   response.end(JSON.stringify(result.body));

@@ -1,0 +1,17 @@
+.login-page{min-height:100vh;display:grid;place-items:center;padding:20px;background:#091e34}
+.card{width:100%;max-width:400px;padding:28px;border-radius:14px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-weight:700;color:#091e34}
+.brand span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#20c997;color:#fff}
+h1{margin:0 0 6px;font-size:22px;color:#091e34}
+.hint{margin:0 0 16px;color:#5f706a;font-size:14px;line-height:1.5}
+form{display:flex;flex-direction:column;gap:8px}
+label{font-size:13px;font-weight:600;color:#33433e}
+input{padding:12px;border:1px solid #c9d6d1;border-radius:8px;font-size:16px}
+input:focus{outline:2px solid #20c997;outline-offset:1px}
+button[type=submit]{margin-top:10px;padding:12px;border:0;border-radius:8px;background:#091e34;color:#fff;font-size:16px;cursor:pointer}
+button[disabled]{opacity:.6;cursor:not-allowed}
+.link{border:0;background:none;color:#5f706a;text-decoration:underline;cursor:pointer;padding:8px}
+.qr{display:block;margin:0 auto 10px}
+.secret{display:block;margin-bottom:14px;padding:10px;border-radius:8px;background:#eef3f1;word-break:break-all;font-size:13px;text-align:center}
+.error{margin:14px 0 0;padding:10px 12px;border-left:4px solid #d64545;background:#fdeeee;color:#8a1f1f;font-size:14px}
+a.link{display:inline-block;margin-top:12px;color:#5f706a;font-size:14px}
