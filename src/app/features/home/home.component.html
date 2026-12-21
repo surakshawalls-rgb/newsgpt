@@ -284,6 +284,7 @@
               }
               <div class="story-content">
                 <div class="story-meta">
+                  @if (article.reporter) { <strong>{{ lang.t('रिपोर्टर', 'Reporter') }}</strong> }
                   @if (article.imageUrl) { <span class="story-category">{{ label(article.category) }}</span> }
                   <time [attr.datetime]="article.publishedAt">
                     {{ article.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}

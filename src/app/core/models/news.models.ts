@@ -1,4 +1,5 @@
 export interface NewsArticle {
+  reporter?: boolean;
   id: string;
   headline: string;
   summary: string;

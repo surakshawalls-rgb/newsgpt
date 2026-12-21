@@ -17,6 +17,7 @@ interface PublicStory {
   language: 'hi' | 'en';
   published_at: string | null;
   original_published_at: string | null;
+  origin?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +41,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         <article>
           <p class="meta">
             <span class="topic">{{ topic(s) }}</span>
+            @if (s.origin === 'reporter') { <strong>· {{ lang.t('रिपोर्टर', 'Reporter') }}</strong> }
             @if (s.area) { <span>· {{ s.area }}</span> }
             @if (s.author) { <span>· {{ s.author }}</span> }
             <span>
@@ -84,7 +86,7 @@ export class StoryComponent {
     const params = new HttpParams()
       .set(
         'select',
-        'headline,content,summary,image_url,author,area,feed_topic,language,published_at,original_published_at',
+        'headline,content,summary,image_url,author,area,feed_topic,language,published_at,original_published_at,origin',
       )
       .set('id', `eq.${id}`)
       .set('publication_status', 'eq.published')
@@ -99,9 +101,28 @@ export class StoryComponent {
         next: (rows) => {
           this.story.set(rows[0] ?? null);
           this.state.set(rows[0] ? 'ready' : 'missing');
+          if (rows[0]?.origin === 'reporter') this.countView(id);
         },
         error: () => this.state.set('error'),
       });
+  }
+
+  /** Counts one view per device per day; the database removes repeats. Never blocks the page. */
+  private countView(id: string): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const device = localStorage.getItem('newsgpt-device') ?? crypto.randomUUID();
+      localStorage.setItem('newsgpt-device', device);
+      this.http
+        .post(
+          `${appConfig.supabaseUrl}/rest/v1/rpc/record_story_view`,
+          { p_article_id: id, p_device: device },
+          { headers: new HttpHeaders({ apikey: appConfig.supabasePublishableKey }) },
+        )
+        .subscribe({ error: () => undefined });
+    } catch {
+      // Storage or crypto unavailable: skip counting.
+    }
   }
 
   topic(story: PublicStory): string {

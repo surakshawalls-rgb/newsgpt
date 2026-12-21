@@ -70,6 +70,22 @@ Deno.serve(async (request) => {
   }
   const db = createClient(supabaseUrl, serviceRoleKey);
 
+  // Admin settings. Any read error leaves today's behaviour: collect.
+  const { data: provider } = await db
+    .from('news_providers').select('id,enabled').eq('slug', 'google-news-rss').maybeSingle();
+  const { data: setting } = await db
+    .from('news_topics').select('enabled,interval_minutes,last_hi,last_en').eq('topic', topic).maybeSingle();
+  const lastColumn = language === 'hi' ? 'last_hi' : 'last_en';
+  const last = setting?.[lastColumn] ? Date.parse(setting[lastColumn]) : 0;
+  if (
+    provider?.enabled === false ||
+    setting?.enabled === false ||
+    (setting && Date.now() - last < setting.interval_minutes * 60_000)
+  ) {
+    return json({ fetched: 0, inserted: 0, topic, language, skipped: true });
+  }
+  const providerId = provider?.id ?? null;
+
   try {
     const query = topics[topic][language === 'hi' ? 0 : 1];
     const params = new URLSearchParams({
@@ -137,18 +153,20 @@ Deno.serve(async (request) => {
     }
 
     const { error: logError } = await db.from('news_ingestion_logs').insert({
+      provider_id: providerId,
       status: 'success',
       fetched_count: rows.length,
       inserted_count: insertedCount,
     });
     if (logError) throw logError;
+    await db.from('news_topics').update({ [lastColumn]: new Date().toISOString() }).eq('topic', topic);
 
     return json({ fetched: rows.length, inserted: insertedCount, topic, language });
   } catch (error) {
     const message = String(error).slice(0, 2000);
     const { error: logError } = await db
       .from('news_ingestion_logs')
-      .insert({ status: 'error', error_message: message });
+      .insert({ provider_id: providerId, status: 'error', error_message: message });
     if (logError) console.error('Unable to write news ingestion failure log', logError);
     console.error('News ingestion failed', message);
     return json({ error: 'News ingestion failed' }, 502);

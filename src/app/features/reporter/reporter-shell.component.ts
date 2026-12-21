@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ReporterPortalService } from '../../core/services/reporter-portal.service';
 import { LanguageService } from '../../core/services/language.service';
 
 /**
@@ -17,7 +18,7 @@ import { LanguageService } from '../../core/services/language.service';
         <a routerLink="/reporter" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ lang.t('डैशबोर्ड', 'Dashboard') }}</a>
         <a routerLink="/reporter/publish" routerLinkActive="active">{{ lang.t('खबर प्रकाशित करें', 'Publish news') }}</a>
         <a routerLink="/reporter/stories" routerLinkActive="active">{{ lang.t('मेरी खबरें', 'My stories') }}</a>
-        <a routerLink="/reporter/alerts" routerLinkActive="active">{{ lang.t('अलर्ट', 'Alerts') }}</a>
+        <a routerLink="/reporter/alerts" routerLinkActive="active">{{ lang.t('अलर्ट', 'Alerts') }}@if (portal.unread()) { ({{ portal.unread() }}) }</a>
         <a routerLink="/reporter/profile" routerLinkActive="active">{{ lang.t('प्रोफ़ाइल', 'Profile') }}</a>
         <a routerLink="/reporter/guidelines" routerLinkActive="active">{{ lang.t('दिशानिर्देश', 'Guidelines') }}</a>
       </aside>
@@ -37,7 +38,7 @@ import { LanguageService } from '../../core/services/language.service';
         <a routerLink="/reporter" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ lang.t('होम', 'Home') }}</a>
         <a routerLink="/reporter/publish" routerLinkActive="active">{{ lang.t('लिखें', 'Write') }}</a>
         <a routerLink="/reporter/stories" routerLinkActive="active">{{ lang.t('खबरें', 'Stories') }}</a>
-        <a routerLink="/reporter/alerts" routerLinkActive="active">{{ lang.t('अलर्ट', 'Alerts') }}</a>
+        <a routerLink="/reporter/alerts" routerLinkActive="active">{{ lang.t('अलर्ट', 'Alerts') }}@if (portal.unread()) { ({{ portal.unread() }}) }</a>
         <a routerLink="/reporter/profile" routerLinkActive="active">{{ lang.t('प्रोफ़ाइल', 'Profile') }}</a>
       </nav>
     </main>
@@ -72,6 +73,11 @@ export class ReporterShellComponent {
   private readonly router = inject(Router);
   readonly lang = inject(LanguageService);
   readonly email = this.auth.email;
+  readonly portal = inject(ReporterPortalService);
+
+  constructor() {
+    void this.portal.alerts();
+  }
 
   async signOut(): Promise<void> {
     await this.auth.signOut();

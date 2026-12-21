@@ -19,6 +19,7 @@
           <p>{{ article.summary }}</p>
         }
         <small>
+          @if (article.reporter) { <strong>{{ lang.t('रिपोर्टर', 'Reporter') }} ·</strong> }
           {{ article.source }} ·
           <time [attr.datetime]="article.publishedAt">
             {{ article.publishedAt | date: 'dd MMM, h:mm a' : '+0530' : (lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}

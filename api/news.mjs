@@ -40,11 +40,13 @@ async function run(request, response) {
     return;
   }
 
+  const providers = await readProviders();
   const result = await getNewsFromProvider(
     query,
     language,
     offset,
     url.searchParams.get('fresh') === '1',
+    providers,
   );
   response.writeHead(result.status, {
     // Errors are not cached, so a retry can succeed right away.
@@ -52,4 +54,29 @@ async function run(request, response) {
     'Content-Type': 'application/json',
   });
   response.end(JSON.stringify(result.body));
+}
+
+// Public values, the same ones the app ships with. Never put a service key here.
+const SUPABASE_URL = 'https://yfairppdoxbgkpvspbep.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_pGIsBhrV4PkmgnykWlv_1A_CxTJJxz8';
+let saved = { until: 0, providers: undefined };
+
+/** Admin's provider order. Undefined (use the defaults) when it cannot be read. */
+async function readProviders() {
+  if (saved.until > Date.now()) return saved.providers;
+  let providers;
+  try {
+    const result = await fetch(`${SUPABASE_URL}/rest/v1/rpc/news_settings`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(2000),
+    });
+    const list = result.ok ? await result.json() : null;
+    if (Array.isArray(list) && list.length) providers = list;
+  } catch {
+    // Fall back to the defaults.
+  }
+  saved = { until: Date.now() + 60_000, providers };
+  return providers;
 }

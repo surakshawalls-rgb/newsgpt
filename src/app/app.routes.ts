@@ -75,7 +75,9 @@ export const routes: Routes = [
         path: 'providers',
         data: { heading: 'News Provider' },
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/admin/providers/admin-providers.component').then(
+            (m) => m.AdminProvidersComponent,
+          ),
       },
       { path: '**', redirectTo: '' },
     ],
@@ -90,7 +92,7 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/reporter/reporter-pages.component').then((m) => m.ReporterDashboardComponent),
       },
       {
         path: 'publish',
@@ -116,12 +118,12 @@ export const routes: Routes = [
       {
         path: 'alerts',
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/reporter/reporter-pages.component').then((m) => m.ReporterAlertsComponent),
       },
       {
         path: 'profile',
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/reporter/reporter-pages.component').then((m) => m.ReporterProfileComponent),
       },
       {
         path: 'guidelines',

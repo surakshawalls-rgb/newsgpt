@@ -125,6 +125,7 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
                   }}
                 </time>
                 <small>
+                  @if (story.article.reporter) { <strong>{{ lang.t('रिपोर्टर', 'Reporter') }}</strong> }
                   @if (story.breaking) {
                     <strong>{{ lang.t('ब्रेकिंग', 'Breaking') }}</strong>
                   }

@@ -190,6 +190,7 @@ export class NewsService {
       publishedAt: row.original_published_at || row.published_at,
       language: row.language,
       breaking: row.is_breaking,
+      ...(row.origin === 'reporter' && { reporter: true }),
     };
   }
 

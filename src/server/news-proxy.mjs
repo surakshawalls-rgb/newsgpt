@@ -12,7 +12,7 @@ const cache = new Map();
 const inFlight = new Map();
 let nextRequestAt = 0;
 
-export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = false) {
+export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = false, providers = ['google-news-rss', 'gdelt']) {
   const normalizedQuery = query.trim();
   if (
     !normalizedQuery ||
@@ -25,7 +25,7 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = 
     return Promise.resolve({ status: 400, body: { error: 'Invalid news query.' } });
   }
 
-  const cacheKey = `${language}:${normalizedQuery}:${offset}`;
+  const cacheKey = `${providers.join()}:${language}:${normalizedQuery}:${offset}`;
   const cached = cache.get(cacheKey);
   const tooOldForRefresh =
     fresh && cached && Date.now() - (cached.expiresAt - CACHE_DURATION_MS) >= MIN_REFRESH_AGE_MS;
@@ -44,10 +44,26 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = 
 
     let localizedNews = null;
     try {
-      localizedNews = await tryGoogleNews(normalizedQuery, language, offset);
+      let useGdelt = providers.includes('gdelt');
+      if (providers[0] === 'gdelt') {
+        const first = await tryGdelt(normalizedQuery, language, offset);
+        if (first?.articles.length) {
+          cacheResponse(cacheKey, first);
+          return { status: 200, body: first };
+        }
+        useGdelt = false;
+      }
+      if (providers.includes('google-news-rss')) {
+        localizedNews = await tryGoogleNews(normalizedQuery, language, offset);
+      }
       if (localizedNews?.articles.length) {
         cacheResponse(cacheKey, localizedNews);
         return { status: 200, body: localizedNews };
+      }
+
+      if (!useGdelt) {
+        if (localizedNews) return cachedNewsFallback(cacheKey, localizedNews);
+        return staleOrResponse(cacheKey, { status: 502, body: { error: 'News provider is unavailable.' } });
       }
 
       const params = new URLSearchParams({
@@ -105,6 +121,32 @@ export function getNewsFromProvider(query, language = 'hi', offset = 0, fresh = 
 
   inFlight.set(cacheKey, request);
   return request;
+}
+
+/** GDELT when the admin puts it first. Null means: go on to the next provider. */
+async function tryGdelt(query, language, offset) {
+  try {
+    const params = new URLSearchParams({
+      query, mode: 'artlist', format: 'json', maxrecords: String(PAGE_SIZE + 1),
+      startrecord: String(offset + 1), sort: 'datedesc', timespan: '7d',
+    });
+    // Shorter wait, so a blocked GDELT still leaves time for Google News.
+    const response = await fetch(`${GDELT_URL}?${params}`, { signal: AbortSignal.timeout(4_000) });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const articles = Array.isArray(data?.articles) ? data.articles : [];
+    return localizeGdeltArticles(
+      {
+        ...data,
+        articles: articles.slice(0, PAGE_SIZE),
+        hasMore: articles.length > PAGE_SIZE,
+        nextOffset: offset + Math.min(articles.length, PAGE_SIZE),
+      },
+      language,
+    );
+  } catch {
+    return null;
+  }
 }
 
 function localizeGdeltArticles(body, language) {
