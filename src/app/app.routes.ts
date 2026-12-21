@@ -24,6 +24,10 @@ export const routes: Routes = [
       import('./features/saved/saved.component').then((m) => m.SavedNewsComponent),
   },
   {
+    path: 'story/:id',
+    loadComponent: () => import('./features/story/story.component').then((m) => m.StoryComponent),
+  },
+  {
     path: 'login',
     canActivate: [loginGuard],
     loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),

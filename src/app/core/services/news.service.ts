@@ -5,7 +5,9 @@ import {
   Observable,
   TimeoutError,
   catchError,
+  forkJoin,
   map,
+  of,
   retry,
   throwError,
   timer,
@@ -24,6 +26,9 @@ import type { LocalNewsArea } from './location.service';
 
 export const TOPIC_KEYS = NEWS_TOPIC_KEYS;
 export const TOPIC_EN = NEWS_CATEGORY_LABELS_EN;
+
+const FEED_COLUMNS =
+  'id,headline,summary,language,original_source_url,image_url,published_at,original_published_at,feed_topic,feed_source,is_breaking,origin,author,area';
 
 const FEED_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const NEWS_PAGE_SIZE = 100;
@@ -49,6 +54,10 @@ interface NewsRow {
   feed_topic: string;
   feed_source: string | null;
   is_breaking: boolean;
+  // Stories written inside NewsGPT (reporter / admin) have no outside source link.
+  origin?: string | null;
+  author?: string | null;
+  area?: string | null;
 }
 
 interface ProviderArticle {
@@ -108,10 +117,7 @@ export class NewsService {
 
     const topic = TOPIC_KEYS[NEWS_CATEGORIES.indexOf(category)];
     let params = new HttpParams()
-      .set(
-        'select',
-        'id,headline,summary,language,original_source_url,image_url,published_at,original_published_at,feed_topic,feed_source,is_breaking',
-      )
+      .set('select', FEED_COLUMNS)
       .set('publication_status', 'eq.published')
       .set('language', `eq.${this.language.language()}`)
       .set('order', 'published_at.desc,id.desc')
@@ -143,28 +149,8 @@ export class NewsService {
         timeout(17000),
         map((rows) => ({
           articles: rows.flatMap((row) => {
-            let sourceUrl: URL;
-            try {
-              sourceUrl = new URL(row.original_source_url);
-            } catch {
-              return [];
-            }
-            if (sourceUrl.protocol !== 'http:' && sourceUrl.protocol !== 'https:') return [];
-
-            const topicIndex = TOPIC_KEYS.findIndex((key) => key === row.feed_topic);
-            return [{
-              id: row.id,
-              headline: row.headline,
-              summary: row.summary ?? '',
-              category: NEWS_CATEGORIES[topicIndex] ?? 'सभी',
-              location: '',
-              source: row.feed_source || sourceUrl.hostname,
-              sourceUrl: sourceUrl.toString(),
-              imageUrl: this.safeImageUrl(row.image_url),
-              publishedAt: row.original_published_at || row.published_at,
-              language: row.language,
-              breaking: row.is_breaking,
-            }];
+            const article = this.mapRow(row);
+            return article ? [article] : [];
           }),
           hasMore: rows.length === NEWS_PAGE_SIZE,
           nextOffset: offset + rows.length,
@@ -174,6 +160,75 @@ export class NewsService {
           this.databaseSchemaMissingUntil = Date.now() + 60_000;
           return this.readFromProvider(category, query, offset, undefined, fresh);
         }),
+      );
+  }
+
+  private mapRow(row: NewsRow): NewsArticle | null {
+    let sourceUrl: URL | undefined;
+    try {
+      const parsed = new URL(row.original_source_url);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') sourceUrl = parsed;
+    } catch {
+      // No usable outside link; handled below.
+    }
+
+    // Imported news must link to its original source. Stories written inside NewsGPT
+    // (by a reporter or an admin) have no outside link, so they stay in the feed.
+    const writtenInApp = row.origin === 'reporter' || row.origin === 'admin';
+    if (!sourceUrl && !writtenInApp) return null;
+
+    const topicIndex = TOPIC_KEYS.findIndex((key) => key === row.feed_topic);
+    return {
+      id: row.id,
+      headline: row.headline,
+      summary: row.summary ?? '',
+      category: NEWS_CATEGORIES[topicIndex] ?? 'सभी',
+      location: row.area ?? '',
+      source: row.feed_source || sourceUrl?.hostname || row.author || appConfig.name,
+      sourceUrl: sourceUrl ? sourceUrl.toString() : this.inAppStoryUrl(row.id),
+      imageUrl: this.safeImageUrl(row.image_url),
+      publishedAt: row.original_published_at || row.published_at,
+      language: row.language,
+      breaking: row.is_breaking,
+    };
+  }
+
+  private inAppStoryUrl(id: string): string {
+    const base = Capacitor.isNativePlatform()
+      ? appConfig.webAppUrl
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : appConfig.webAppUrl;
+    return `${base}/story/${encodeURIComponent(id)}`;
+  }
+
+  /** Approved reporter/admin local stories. Never fails the feed: any problem gives []. */
+  private readOwnLocalStories(): Observable<NewsArticle[]> {
+    if (this.databaseSchemaMissingUntil > Date.now()) return of([]);
+
+    const params = new HttpParams()
+      .set('select', FEED_COLUMNS)
+      .set('publication_status', 'eq.published')
+      .set('origin', 'in.(reporter,admin)')
+      .set('feed_topic', 'eq.local-news')
+      .set('language', `eq.${this.language.language()}`)
+      .set('order', 'published_at.desc,id.desc')
+      .set('limit', '50');
+
+    return this.http
+      .get<NewsRow[]>(`${appConfig.supabaseUrl}/rest/v1/news_articles`, {
+        headers: this.headers,
+        params,
+      })
+      .pipe(
+        timeout(5000),
+        map((rows) =>
+          rows.flatMap((row) => {
+            const article = this.mapRow(row);
+            return article ? [article] : [];
+          }),
+        ),
+        catchError(() => of([] as NewsArticle[])),
       );
   }
 
@@ -264,12 +319,39 @@ export class NewsService {
     fresh = false,
   ): Observable<NewsPage> {
     if (category === 'स्थानीय समाचार' && localArea) {
-      return this.readFromProvider(
+      const provider$ = this.readFromProvider(
         category,
         this.localAreaQuery(localArea),
         offset,
         localArea.district,
         fresh,
+      );
+      if (offset > 0) return provider$;
+
+      // With a detected area, local news comes from the outside provider. Our own approved
+      // reporter stories are added in front, so they are not lost.
+      return forkJoin({
+        provider: provider$.pipe(
+          map((page) => ({ page, error: undefined as unknown })),
+          catchError((error: unknown) => of({ page: undefined, error })),
+        ),
+        own: this.readOwnLocalStories(),
+      }).pipe(
+        map(({ provider, own }) => {
+          // If the outside provider is down, our own stories must still show.
+          if (!provider.page) {
+            if (own.length === 0) throw provider.error;
+            return { articles: own, hasMore: false, nextOffset: 0 };
+          }
+          const ownIds = new Set(own.map((article) => article.id));
+          return {
+            ...provider.page,
+            articles: [
+              ...own,
+              ...provider.page.articles.filter((article) => !ownIds.has(article.id)),
+            ],
+          };
+        }),
       );
     }
     return this.read(category, undefined, offset, fresh);
