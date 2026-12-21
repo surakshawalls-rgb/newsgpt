@@ -58,6 +58,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'reporters',
+        data: { heading: 'Reporters' },
+        loadComponent: () =>
+          import('./features/admin/reporters/admin-reporters.component').then(
+            (m) => m.AdminReportersComponent,
+          ),
+      },
+      {
         path: 'news',
         data: { heading: 'News Management' },
         loadComponent: () =>

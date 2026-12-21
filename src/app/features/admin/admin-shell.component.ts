@@ -22,6 +22,7 @@ const IDLE_LIMIT_MS = 15 * 60 * 1000;
         <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">डैशबोर्ड</a>
         <a routerLink="/admin/news" routerLinkActive="active">खबर प्रबंधन</a>
         <a routerLink="/admin/notifications" routerLinkActive="active">सूचनाएँ</a>
+        <a routerLink="/admin/reporters" routerLinkActive="active">रिपोर्टर</a>
         <a routerLink="/admin/providers" routerLinkActive="active">न्यूज़ प्रदाता</a>
       </aside>
 
@@ -40,6 +41,7 @@ const IDLE_LIMIT_MS = 15 * 60 * 1000;
         <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">डैशबोर्ड</a>
         <a routerLink="/admin/news" routerLinkActive="active">खबर</a>
         <a routerLink="/admin/notifications" routerLinkActive="active">सूचनाएँ</a>
+        <a routerLink="/admin/reporters" routerLinkActive="active">रिपोर्टर</a>
         <a routerLink="/admin/providers" routerLinkActive="active">प्रदाता</a>
       </nav>
     </main>

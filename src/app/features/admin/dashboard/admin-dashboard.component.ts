@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { AdminStats, AuthService } from '../../../core/services/auth.service';
+import { ReporterAdminService } from '../../../core/services/reporter-admin.service';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -9,6 +10,7 @@ import { AdminStats, AuthService } from '../../../core/services/auth.service';
       <article><span>समीक्षा हेतु</span><strong>{{ stats()?.review ?? '—' }}</strong></article>
       <article><span>सक्रिय उपकरण</span><strong>{{ stats()?.devices ?? '—' }}</strong></article>
       <article><span>अद्यतन त्रुटियाँ</span><strong>{{ stats()?.errors ?? '—' }}</strong></article>
+      <article><span>लंबित रिपोर्टर</span><strong>{{ pending() ?? '—' }}</strong></article>
     </div>
     @if (statsFailed()) {
       <div class="notice">आँकड़े लोड नहीं हो सके। सुनिश्चित करें कि admin सुरक्षा माइग्रेशन लागू हो चुका है।</div>
@@ -32,10 +34,14 @@ export class AdminDashboardComponent implements OnInit {
 
   readonly stats = signal<AdminStats | null>(null);
   readonly statsFailed = signal(false);
+  private readonly reporters = inject(ReporterAdminService);
+  readonly pending = signal<number | null>(null);
 
   async ngOnInit(): Promise<void> {
     const stats = await this.auth.loadStats();
     this.stats.set(stats);
     this.statsFailed.set(stats === null);
+    const rows = await this.reporters.list();
+    this.pending.set(rows?.filter((r) => r.status === 'pending').length ?? null);
   }
 }

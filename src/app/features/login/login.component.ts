@@ -3,9 +3,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService, TotpEnrollment } from '../../core/services/auth.service';
+import { ReporterAdminService } from '../../core/services/reporter-admin.service';
 import { LanguageService } from '../../core/services/language.service';
 
-type Step = 'credentials' | 'verify' | 'enroll' | 'pending';
+type Step = 'credentials' | 'verify' | 'enroll' | 'pending' | 'apply';
 
 /**
  * One login for everyone. The database says who the account is (admin, reporter,
@@ -34,6 +35,9 @@ export class LoginComponent implements OnDestroy {
   code = '';
 
   private factorId = '';
+  private readonly reporters = inject(ReporterAdminService);
+  name = '';
+  preferred: 'hi' | 'en' = 'hi';
   private failures = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
 
@@ -84,6 +88,39 @@ export class LoginComponent implements OnDestroy {
       }
     } catch {
       this.fail(this.lang.t('साइन-इन अभी उपलब्ध नहीं है। थोड़ी देर बाद प्रयास करें।', 'Sign-in is unavailable right now. Try again shortly.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  openApply(): void {
+    this.error.set('');
+    this.password = '';
+    this.step.set('apply');
+  }
+
+  async submitApplication(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.busy() || this.locked()) return;
+    const name = this.name.trim();
+    const email = this.email.trim().toLowerCase();
+    if (name.length < 2 || !email || this.password.length < 8) {
+      return void this.error.set(
+        this.lang.t('नाम, ईमेल और कम से कम 8 अक्षर का पासवर्ड भरें।', 'Enter your name, email and a password of at least 8 characters.'),
+      );
+    }
+    this.busy.set(true);
+    this.error.set('');
+    const failed = this.lang.t('आवेदन नहीं भेजा जा सका। बाद में प्रयास करें।', 'Could not send the application. Try again later.');
+    try {
+      if (await this.reporters.apply(name, email, this.password, this.preferred)) {
+        this.password = '';
+        this.step.set('pending');
+      } else {
+        this.fail(failed);
+      }
+    } catch {
+      this.fail(failed);
     } finally {
       this.busy.set(false);
     }
