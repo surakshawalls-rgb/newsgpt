@@ -1,58 +1,64 @@
 <main #feed class="feed" tabindex="0" [attr.aria-label]="lang.t('रील्स', 'Reels')"
-      (scroll)="onScroll()" (keydown.arrowdown)="move(1, $event)" (keydown.arrowup)="move(-1, $event)">
+      (scroll)="onScroll()" (keydown.arrowdown)="move(1, $event)" (keydown.arrowup)="move(-1, $event)"
+      (touchstart)="touchStart($event)" (touchend)="touchEnd($event)" (touchcancel)="touchCancel()">
   @for (article of articles(); track article.id) {
-    <article class="reel" [style.--tone]="tones[$index % tones.length]">
-      @if (article.imageUrl) {
-        <img [src]="article.imageUrl" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
-      }
-      <header>
-        <strong><i></i>{{ lang.t('रील्स', 'Reels') }}</strong>
-        <small>{{ $index + 1 }} / {{ articles().length }}</small>
-      </header>
-      @if ($first && newCount()) {
-        <span class="updates">{{ newCount() }} {{ lang.t('नई खबरें', 'new stories') }}</span>
-      }
-      <div class="copy">
-        <span class="category">{{ label(article.category) }}</span>
-        <h2><a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">{{ article.headline }}</a></h2>
-        @if (article.summary && article.summary !== article.headline) {
-          <p>{{ article.summary }}</p>
+    @if (nearby($index)) {
+      <article class="reel" [style.--tone]="tones[$index % tones.length]">
+        @if (article.imageUrl) {
+          <img [src]="article.imageUrl" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
         }
-        <small>
-          @if (article.reporter) { <strong>{{ lang.t('रिपोर्टर', 'Reporter') }} ·</strong> }
-          {{ article.source }} ·
-          <time [attr.datetime]="article.publishedAt">
-            {{ article.publishedAt | date: 'dd MMM, h:mm a' : '+0530' : (lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
-          </time>
-        </small>
-        <a class="read" [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
-          {{ lang.t('पूरी खबर', 'Read story') }}
-          <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
-        </a>
-      </div>
-      <div class="actions">
-        <button (click)="listen(article)" [attr.aria-pressed]="autoListen()"
-          [attr.aria-label]="lang.t('हर रील अपने आप सुनें', 'Automatically read each reel')">
-          <svg viewBox="0 0 24 24">
-            @if (autoListen()) { <rect x="6" y="6" width="12" height="12" fill="currentColor"/> }
-            @else { <path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14"/> }
-          </svg>
-          {{ autoListen() ? lang.t('बंद करें','Mute') : lang.t('सुनें','Listen') }}
-        </button>
-        @let saved = bookmarks.has(article.id);
-        <button [attr.aria-pressed]="saved" (click)="bookmarks.toggle(article)">
-          <svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z" [attr.fill]="saved ? 'currentColor' : 'none'"/></svg>
-          {{ saved ? lang.t('सहेजा','Saved') : lang.t('सहेजें','Save') }}
-        </button>
-        <button (click)="share(article)">
-          <svg viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-3-8z M11 13 21 3"/></svg>
-          {{ lang.t('साझा करें','Share') }}
-        </button>
-      </div>
-      @if (!$last) {
-        <div class="hint" aria-hidden="true">⌃ {{ lang.t('ऊपर स्वाइप करें', 'Swipe up') }}</div>
-      }
-    </article>
+        <header>
+          <strong><i></i>{{ lang.t('रील्स', 'Reels') }}</strong>
+          <small>{{ $index + 1 }} / {{ articles().length }}</small>
+        </header>
+        @if ($first && newCount()) {
+          <span class="updates">{{ newCount() }} {{ lang.t('नई खबरें', 'new stories') }}</span>
+        }
+        <div class="copy">
+          <span class="category">{{ label(article.category) }}</span>
+          <h2><a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">{{ article.headline }}</a></h2>
+          @if (article.summary && article.summary !== article.headline) {
+            <p>{{ article.summary }}</p>
+          }
+          <small>
+            @if (article.reporter) { <strong>{{ lang.t('रिपोर्टर', 'Reporter') }} ·</strong> }
+            {{ article.source }} ·
+            <time [attr.datetime]="article.publishedAt">
+              {{ article.publishedAt | date: 'dd MMM, h:mm a' : '+0530' : (lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
+            </time>
+          </small>
+          <a class="read" [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
+            {{ lang.t('पूरी खबर', 'Read story') }}
+            <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+          </a>
+        </div>
+        <div class="actions">
+          <button (click)="listen(article)" [attr.aria-pressed]="autoListen()"
+            [attr.aria-label]="lang.t('हर रील अपने आप सुनें', 'Automatically read each reel')">
+            <svg viewBox="0 0 24 24">
+              @if (autoListen()) { <rect x="6" y="6" width="12" height="12" fill="currentColor"/> }
+              @else { <path d="M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14"/> }
+            </svg>
+            {{ autoListen() ? lang.t('बंद करें','Mute') : lang.t('सुनें','Listen') }}
+          </button>
+          @let saved = bookmarks.has(article.id);
+          <button [attr.aria-pressed]="saved" (click)="bookmarks.toggle(article)">
+            <svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z" [attr.fill]="saved ? 'currentColor' : 'none'"/></svg>
+            {{ saved ? lang.t('सहेजा','Saved') : lang.t('सहेजें','Save') }}
+          </button>
+          <button (click)="share(article)">
+            <svg viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-3-8z M11 13 21 3"/></svg>
+            {{ lang.t('साझा करें','Share') }}
+          </button>
+        </div>
+        @if (!$last) {
+          <div class="hint" aria-hidden="true">⌃ {{ lang.t('ऊपर स्वाइप करें', 'Swipe up') }}</div>
+        }
+      </article>
+    } @else {
+      <!-- Far from the screen: an empty card keeps the scroll position exact. -->
+      <div class="reel ghost" aria-hidden="true"></div>
+    }
   } @empty {
     <div class="status" role="status">
       @if (loading()) { {{ lang.t('ताज़ा खबरें ला रहे हैं…', 'Getting the latest news…') }} }
