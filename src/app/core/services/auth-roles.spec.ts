@@ -77,4 +77,24 @@ describe('role routing after sign-in', () => {
     const admin = fakeClient({ get_my_role: { data: 'admin', error: null } });
     expect(await serviceWith(admin.client).isReporterVerified()).toBe(false);
   });
+
+  it('lets an admin in with the password only while the two-step check is paused', async () => {
+    const { client } = fakeClient({
+      get_my_role: { data: 'admin', error: null },
+      admin_mfa_required: { data: false, error: null },
+    });
+    expect(await serviceWith(client).signIn('a@x.in', 'pw')).toEqual({ status: 'done' });
+  });
+
+  it('keeps the two-step check on when the switch says so or cannot be read', async () => {
+    const on = fakeClient({
+      get_my_role: { data: 'admin', error: null },
+      admin_mfa_required: { data: true, error: null },
+    });
+    expect(await serviceWith(on.client).signIn('a@x.in', 'pw')).toEqual({ status: 'verify', factorId: 'f1' });
+
+    // Function missing (migration not applied): treated as required.
+    const missing = fakeClient({ get_my_role: { data: 'admin', error: null } });
+    expect(await serviceWith(missing.client).signIn('a@x.in', 'pw')).toEqual({ status: 'verify', factorId: 'f1' });
+  });
 });

@@ -117,6 +117,8 @@ export class AuthService {
     }
 
     this.email.set(email);
+    // Testing switch: when the admin two-step check is paused in the database, password is enough.
+    if (!(await this.mfaRequired())) return { status: 'done' };
     const { data: aal } = await this.client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal?.currentLevel === 'aal2') return { status: 'done' };
 
@@ -153,13 +155,27 @@ export class AuthService {
     return !verifyError;
   }
 
-  /** True only for a live session that passed MFA and that the database itself says is an admin. */
+  /**
+   * Whether admins must pass the authenticator code. The database owns this switch
+   * (app_settings 'admin_mfa'). Anything other than a clear "false" means required, so a
+   * missing function or a failed call can never turn the check off.
+   */
+  private async mfaRequired(): Promise<boolean> {
+    if (!this.supabase) return true;
+    const { data, error } = await this.supabase.rpc('admin_mfa_required');
+    if (error) return true;
+    return data !== false;
+  }
+
+  /** True only for a live session that passed MFA (unless paused) and that the database says is an admin. */
   async isAdminVerified(): Promise<boolean> {
     if (!this.supabase) return false;
     const { data: sessionData } = await this.supabase.auth.getSession();
     if (!sessionData.session) return false;
-    const { data: aal } = await this.supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.currentLevel !== 'aal2') return false;
+    if (await this.mfaRequired()) {
+      const { data: aal } = await this.supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.currentLevel !== 'aal2') return false;
+    }
     const { data, error } = await this.supabase.rpc('is_admin');
     if (error || data !== true) return false;
     this.email.set(sessionData.session.user.email ?? '');
