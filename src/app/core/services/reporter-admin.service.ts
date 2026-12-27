@@ -23,7 +23,7 @@ export class ReporterAdminService {
         data: { reporter_application: 'true', display_name: name, preferred_language: language },
       },
     });
-    if (error) alert(error.status + " | " + error.code + " | " + error.message); if (data.session) await this.auth.signOut();
+    if (data.session) await this.auth.signOut();
     // An existing email gets the same answer, so accounts cannot be discovered.
     return !error || error.code === 'user_already_exists';
   }
