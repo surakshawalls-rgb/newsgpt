@@ -33,6 +33,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
   },
   // The old admin login address now leads to the shared login page.
+  {
+    path: 'apply',
+    loadComponent: () => import('./features/apply/apply.component').then((m) => m.ApplyComponent),
+  },
   { path: 'admin/login', redirectTo: 'login', pathMatch: 'full' },
   {
     path: 'admin',

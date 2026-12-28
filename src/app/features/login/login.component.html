@@ -17,33 +17,12 @@
             {{ busy() ? lang.t('जाँच हो रही है…', 'Checking…') : locked() ? lang.t('रुकें ', 'Wait ') + waitSeconds() + 's' : lang.t('जारी रखें', 'Continue') }}
           </button>
         </form>
-        <button type="button" class="link" (click)="openApply()">{{ lang.t('नए रिपोर्टर? आवेदन करें', 'New reporter? Apply') }}</button>
         <a class="link" routerLink="/">{{ lang.t('← खबरों पर वापस', '← Back to news') }}</a>
-      }
-      @case ('apply') {
-        <h1 id="login-title">{{ lang.t('रिपोर्टर आवेदन', 'Reporter application') }}</h1>
-        <form (submit)="submitApplication($event)">
-          <label for="name">{{ lang.t('नाम', 'Name') }}</label>
-          <input id="name" name="name" type="text" maxlength="80" required [(ngModel)]="name" />
-          <label for="new-email">{{ lang.t('ईमेल', 'Email') }}</label>
-          <input id="new-email" name="email" type="email" maxlength="254" required [(ngModel)]="email" />
-          <label for="new-password">{{ lang.t('पासवर्ड', 'Password') }}</label>
-          <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required [(ngModel)]="password" />
-          <label for="preferred">{{ lang.t('पसंदीदा भाषा', 'Preferred language') }}</label>
-          <select id="preferred" name="preferred" [(ngModel)]="preferred">
-            <option value="hi">हिन्दी</option>
-            <option value="en">English</option>
-          </select>
-          <button type="submit" [disabled]="busy() || locked()">{{ lang.t('आवेदन भेजें', 'Send application') }}</button>
-          <button type="button" class="link" (click)="cancel()">{{ lang.t('वापस जाएँ', 'Back') }}</button>
-        </form>
-      }
-      @case ('pending') {
-        <h1 id="login-title">{{ lang.t('अनुमोदन की प्रतीक्षा', 'Waiting for approval') }}</h1>
-        <p class="hint">
-          {{ lang.t('आपका रिपोर्टर खाता अभी अनुमोदित नहीं हुआ है। अनुमोदन के बाद आप यहाँ से साइन इन कर पाएँगे।', 'Your reporter account has not been approved yet. Once it is, you can sign in here.') }}
-        </p>
-        <button type="button" class="link" (click)="cancel()">{{ lang.t('वापस जाएँ', 'Back') }}</button>
+        <section class="apply-box" aria-labelledby="apply-heading">
+          <h2 id="apply-heading">{{ lang.t('NewsGPT के लिए रिपोर्टिंग करना चाहते हैं?', 'Want to report for NewsGPT?') }}</h2>
+          <a class="outline" routerLink="/apply">{{ lang.t('रिपोर्टर के रूप में आवेदन करें', 'Apply as a reporter') }}</a>
+          <p class="hint">{{ lang.t('लगभग 5 मिनट लगते हैं। अपना पहचान पत्र पास रखें।', 'Takes about 5 minutes. Keep your ID ready.') }}</p>
+        </section>
       }
       @case ('enroll') {
         <h1 id="login-title">{{ lang.t('दो-चरणीय सत्यापन सेट करें', 'Set up two-step verification') }}</h1>

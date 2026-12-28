@@ -1,0 +1,187 @@
+<main class="apply-page">
+  <section class="card" aria-labelledby="apply-title">
+    <div class="brand"><span>N</span> NewsGPT</div>
+
+    @switch (mode()) {
+      @case ('loading') {
+        <p class="hint">{{ lang.t('लोड हो रहा है…', 'Loading…') }}</p>
+      }
+
+      @case ('check_email') {
+        <h1 id="apply-title">{{ lang.t('अपना ईमेल देखें', 'Check your email') }}</h1>
+        <p class="hint">
+          {{ lang.t('अगर यह ईमेल नया है, तो हमने एक पुष्टि लिंक भेजा है। लिंक खोलने के बाद साइन-इन पेज पर इसी ईमेल से साइन इन करें; आपका आवेदन वहीं से आगे बढ़ेगा।', 'If this email is new, we sent a confirmation link. After you open it, sign in on the login page with the same email and your application will continue from there.') }}
+        </p>
+        <a class="main" routerLink="/login">{{ lang.t('साइन-इन पेज पर जाएँ', 'Go to sign in') }}</a>
+      }
+
+      @case ('waiting') {
+        <h1 id="apply-title">{{ lang.t('आवेदन मिल गया', 'Application received') }}</h1>
+        <p class="hint">
+          {{ lang.t('हम इसकी समीक्षा करेंगे और आपको कॉल करेंगे। इसमें आमतौर पर 1 से 3 दिन लगते हैं।', 'We will review it and call you. This usually takes 1 to 3 days.') }}
+        </p>
+        <button type="button" class="ghost" (click)="signOut()">{{ lang.t('साइन आउट', 'Sign out') }}</button>
+      }
+
+      @case ('approved') {
+        <h1 id="apply-title">{{ lang.t('आवेदन स्वीकृत', 'Application approved') }}</h1>
+        <p class="hint">{{ lang.t('अब आप साइन इन करके रिपोर्टर पोर्टल खोल सकते हैं।', 'You can now sign in and open the reporter portal.') }}</p>
+        <a class="main" routerLink="/login">{{ lang.t('साइन इन', 'Sign in') }}</a>
+      }
+
+      @case ('blocked') {
+        <h1 id="apply-title">{{ lang.t('इस खाते से आवेदन नहीं हो सकता', 'This account cannot apply') }}</h1>
+        <p class="hint">{{ lang.t('नया आवेदन करने के लिए पहले साइन आउट करें।', 'Sign out first to start a new application.') }}</p>
+        <button type="button" class="main" (click)="signOut()">{{ lang.t('साइन आउट', 'Sign out') }}</button>
+      }
+
+      @case ('wizard') {
+        @if (redo(); as r) {
+          <h1 id="apply-title">
+            {{ r.kind === 'rejected' ? lang.t('आवेदन स्वीकृत नहीं हुआ', 'Your application was not approved') : lang.t('कृपया साफ़ फोटो भेजें', 'Please send clearer photos') }}
+          </h1>
+          @if (r.reason) {
+            <p class="reason"><strong>{{ lang.t('कारण:', 'Reason:') }}</strong> {{ r.reason }}</p>
+          }
+          <p class="hint">
+            {{ r.kind === 'rejected' ? lang.t('आप सुधार करके दोबारा आवेदन कर सकते हैं।', 'You can fix this and apply again.') : lang.t('पहचान पत्र और सेल्फ़ी की फोटो दोबारा लें और भेजें।', 'Take the ID and selfie photos again and send them.') }}
+          </p>
+          <button type="button" class="main" (click)="startAgain()">
+            {{ r.kind === 'rejected' ? lang.t('दोबारा आवेदन करें', 'Apply again') : lang.t('फोटो दोबारा भेजें', 'Upload again') }}
+          </button>
+          <button type="button" class="link" (click)="signOut()">{{ lang.t('साइन आउट', 'Sign out') }}</button>
+        } @else {
+          <p class="stepno">{{ lang.t('चरण ', 'Step ') }}{{ step() }}{{ lang.t(' / 4', ' of 4') }}</p>
+          <div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="4" [attr.aria-valuenow]="step()">
+            <span [style.width.%]="step() * 25"></span>
+          </div>
+
+          @switch (step()) {
+            @case (1) {
+              <h1 id="apply-title">{{ lang.t('आपका विवरण', 'Your details') }}</h1>
+              <p class="hint">{{ lang.t('अपना विवरण भरें। फ़ोन नंबर हम सिर्फ़ इसलिए माँगते हैं कि आवेदन की पुष्टि के लिए आपको कॉल कर सकें।', 'Fill in your details. We ask for your phone number only so we can call you to confirm your application.') }}</p>
+              @if (!accountReady()) {
+                <label for="a-name">{{ lang.t('नाम', 'Name') }}</label>
+                <input id="a-name" type="text" autocomplete="name" [maxLength]="limits.nameMax" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+                <label for="a-email">{{ lang.t('ईमेल', 'Email') }}</label>
+                <input id="a-email" type="email" inputmode="email" autocomplete="email" maxlength="254" [ngModel]="email()" (ngModelChange)="email.set($event)" />
+                <label for="a-password">{{ lang.t('पासवर्ड (कम से कम 8 अक्षर)', 'Password (at least 8 characters)') }}</label>
+                <input id="a-password" type="password" autocomplete="new-password" [maxLength]="limits.passwordMax" [ngModel]="password()" (ngModelChange)="password.set($event)" />
+                <label for="a-language">{{ lang.t('पसंदीदा भाषा', 'Preferred language') }}</label>
+                <select id="a-language" [ngModel]="language()" (ngModelChange)="language.set($event)">
+                  <option value="hi">हिन्दी</option>
+                  <option value="en">English</option>
+                </select>
+              }
+              <label for="a-phone">{{ lang.t('मोबाइल नंबर (10 अंक)', 'Mobile number (10 digits)') }}</label>
+              <input id="a-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" [ngModel]="phone()" (ngModelChange)="phone.set($event)" />
+              @if (captchaOn && !accountReady()) {
+                <div #captchaBox class="captcha"></div>
+                @if (captchaProblem()) {
+                  <p class="err" role="alert">
+                    {{ lang.t('सुरक्षा जाँच लोड नहीं हुई।', 'The security check could not load.') }}
+                    <button type="button" class="link" (click)="retryCaptcha()">{{ lang.t('फिर प्रयास करें', 'Try again') }}</button>
+                  </p>
+                }
+              }
+            }
+
+            @case (2) {
+              <h1 id="apply-title">{{ lang.t('आपका पहचान पत्र', 'Your ID') }}</h1>
+              <p class="hint">{{ lang.t('पहचान पत्र चुनें और कैमरे से उसके आगे और पीछे की फोटो लें। आधार स्वीकार नहीं है।', 'Choose an ID and photograph the front and back with your camera. Aadhaar is not accepted.') }}</p>
+              <label for="a-idtype">{{ lang.t('पहचान पत्र का प्रकार', 'ID type') }}</label>
+              <select id="a-idtype" [ngModel]="idType()" (ngModelChange)="idType.set($event)">
+                @for (type of idTypes; track type) {
+                  <option [value]="type">{{ idTypeLabel(type) }}</option>
+                }
+              </select>
+              <label for="a-idnumber">{{ lang.t('पहचान पत्र नंबर', 'ID number') }}</label>
+              <input id="a-idnumber" type="text" autocomplete="off" autocapitalize="characters" [maxLength]="limits.idNumberMax + 6" [ngModel]="idNumber()" (ngModelChange)="idNumber.set($event)" />
+              <p class="small">{{ lang.t('हम सिर्फ़ आख़िरी 4 अक्षर और एक गुप्त कोड रखते हैं, पूरा नंबर नहीं।', 'We keep only the last 4 characters and a secret code, not the full number.') }}</p>
+
+              <div class="example" aria-label="Example of a good photo">
+                <svg viewBox="0 0 120 76" width="120" height="76" role="img" aria-hidden="true">
+                  <rect x="4" y="4" width="112" height="68" rx="6" fill="#e8f3ee" stroke="#1d6b4f" stroke-width="2" />
+                  <rect x="12" y="14" width="26" height="32" rx="3" fill="#b9d8ca" />
+                  <rect x="46" y="16" width="58" height="6" rx="2" fill="#7fae9a" />
+                  <rect x="46" y="28" width="46" height="6" rx="2" fill="#7fae9a" />
+                  <rect x="46" y="40" width="52" height="6" rx="2" fill="#7fae9a" />
+                  <path d="M4 14V4h10M106 4h10v10M116 62v10h-10M14 72H4V62" fill="none" stroke="#e08a00" stroke-width="3" />
+                </svg>
+                <ul>
+                  <li>{{ lang.t('चारों कोने दिखें', 'All four corners visible') }}</li>
+                  <li>{{ lang.t('अच्छी रोशनी, चमक नहीं', 'Good light, no glare') }}</li>
+                  <li>{{ lang.t('लिखावट साफ़ पढ़ी जा सके', 'Text sharp and readable') }}</li>
+                  <li>{{ lang.t('सादी सतह पर रखें', 'Place it on a plain surface') }}</li>
+                </ul>
+              </div>
+
+              <p class="cap">{{ lang.t('आगे का हिस्सा', 'Front') }}</p>
+              <app-camera-capture [label]="lang.t('आगे की फोटो', 'front photo')" facing="environment" [value]="front()" (captured)="setFront($event)" />
+              <p class="cap">{{ lang.t('पीछे का हिस्सा', 'Back') }}</p>
+              <app-camera-capture [label]="lang.t('पीछे की फोटो', 'back photo')" facing="environment" [value]="back()" (captured)="setBack($event)" />
+            }
+
+            @case (3) {
+              <h1 id="apply-title">{{ lang.t('लाइव फोटो', 'Live photo') }}</h1>
+              <p class="hint">{{ lang.t('कागज़ पर नीचे दिया कोड लिखें, उसे चेहरे के पास पकड़ें और सेल्फ़ी लें। कैमरा सीधे खुलता है; गैलरी की फोटो नहीं चलेगी।', 'Write the code below on a piece of paper, hold it next to your face and take a selfie. The camera opens live; gallery photos are not accepted.') }}</p>
+              <div class="code" aria-live="polite">
+                @if (selfieCode()) {
+                  {{ selfieCode() }}
+                } @else {
+                  <button type="button" class="link" (click)="retryCode()">{{ lang.t('कोड लें', 'Get code') }}</button>
+                }
+              </div>
+              <app-camera-capture [label]="lang.t('सेल्फ़ी', 'selfie')" facing="user" [value]="selfie()" (captured)="setSelfie($event)" />
+              <label class="check">
+                <input type="checkbox" [ngModel]="consent()" (ngModelChange)="consent.set($event)" />
+                <span>
+                  {{ lang.t('मैं सहमत हूँ कि NewsGPT मेरे पहचान दस्तावेज़ और फोटो का उपयोग सिर्फ़ मुझे रिपोर्टर के रूप में सत्यापित करने के लिए करे। निर्णय के बाद ये दस्तावेज़ हटा दिए जाते हैं; सिर्फ़ निर्णय, पहचान पत्र का प्रकार, आख़िरी 4 अक्षर और कारण रखे जाते हैं।', 'I agree that NewsGPT may use my ID documents and photos only to verify me as a reporter. The documents are deleted after the decision; only the decision, the ID type, the last 4 characters and the reason are kept.') }}
+                </span>
+              </label>
+            }
+
+            @case (4) {
+              <h1 id="apply-title">{{ lang.t('प्रेस प्रमाण (वैकल्पिक)', 'Press proof (optional)') }}</h1>
+              <p class="hint ok">{{ lang.t('रिपोर्टिंग में नए हैं? कोई बात नहीं। आप इसे छोड़ सकते हैं।', 'New to reporting? No problem. You can skip this.') }}</p>
+              <label for="a-proof">{{ lang.t('प्रेस कार्ड या संपादक का पत्र (फोटो या PDF, 3 MB तक)', 'Press card or editor letter (photo or PDF, up to 3 MB)') }}</label>
+              @if (proof(); as p) {
+                <p class="small">{{ p.name }} <button type="button" class="link" (click)="removeProof()">{{ lang.t('हटाएँ', 'Remove') }}</button></p>
+              }
+              <input id="a-proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="onProof($event)" />
+              <label for="a-links">{{ lang.t('आपके काम के लिंक', 'Links to your work') }}</label>
+              <textarea id="a-links" rows="2" [maxLength]="limits.linksMax" [ngModel]="links()" (ngModelChange)="links.set($event)"></textarea>
+              <label for="a-about">{{ lang.t('अपने बारे में बताएँ', 'Tell us about yourself') }}</label>
+              <textarea id="a-about" rows="3" [maxLength]="limits.aboutMax" [ngModel]="about()" (ngModelChange)="about.set($event)"></textarea>
+              <label for="a-area">{{ lang.t('आप किस क्षेत्र (ज़िले) से रिपोर्ट करेंगे?', 'Which area (district) will you report from?') }}</label>
+              <input id="a-area" type="text" [maxLength]="limits.areaMax" [ngModel]="area()" (ngModelChange)="area.set($event)" />
+              <label for="a-referral">{{ lang.t('रेफरल कोड (वैकल्पिक)', 'Referral code (optional)') }}</label>
+              <input id="a-referral" type="text" autocapitalize="characters" [maxLength]="limits.referralMax" [ngModel]="referral()" (ngModelChange)="referral.set($event)" />
+            }
+          }
+
+          @if (error()) {
+            <p class="err" role="alert">{{ error() }}</p>
+          }
+          @if (progress()) {
+            <p class="small" role="status">{{ progress() }}</p>
+          }
+
+          <div class="nav">
+            @if (step() > 1) {
+              <button type="button" class="ghost" [disabled]="busy()" (click)="previous()">{{ lang.t('पीछे', 'Back') }}</button>
+            }
+            <button type="button" class="main" [disabled]="busy() || !canNext()" (click)="next()">
+              {{ step() === 4 ? (busy() ? lang.t('भेजा जा रहा है…', 'Sending…') : lang.t('आवेदन भेजें', 'Submit application')) : busy() ? lang.t('कृपया रुकें…', 'Please wait…') : lang.t('आगे', 'Next') }}
+            </button>
+          </div>
+          @if (accountReady()) {
+            <button type="button" class="link" (click)="signOut()">{{ lang.t('साइन आउट', 'Sign out') }}</button>
+          } @else {
+            <a class="link" routerLink="/login">{{ lang.t('← साइन-इन पर वापस', '← Back to sign in') }}</a>
+          }
+        }
+      }
+    }
+  </section>
+</main>

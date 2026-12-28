@@ -7,4 +7,7 @@ export const appConfig = {
   // Deployed website (no trailing slash). The Android app calls /api/news on it.
   webAppUrl: 'https://YOUR-SITE.vercel.app',
   defaultLocation: 'भदोही',
+  // Cloudflare Turnstile PUBLIC site key for the reporter apply form. Leave empty to skip the check.
+  // (The secret key never goes in the app or the repository.)
+  turnstileSiteKey: '',
 };

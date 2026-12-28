@@ -97,4 +97,11 @@ describe('role routing after sign-in', () => {
     const missing = fakeClient({ get_my_role: { data: 'admin', error: null } });
     expect(await serviceWith(missing.client).signIn('a@x.in', 'pw')).toEqual({ status: 'verify', factorId: 'f1' });
   });
+
+  it('keeps a pending reporter signed in when the application screen asks for it', async () => {
+    const { client, signOut } = fakeClient({ get_my_role: { data: 'reporter_pending', error: null } });
+    const result = await serviceWith(client).signIn('p@x.in', 'pw', true);
+    expect(result).toEqual({ status: 'pending' });
+    expect(signOut).not.toHaveBeenCalled();
+  });
 });

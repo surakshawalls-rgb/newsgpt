@@ -96,9 +96,11 @@ export class AuthService {
    *  - admin: continues to the authenticator-code step
    *  - reporter: signed in, password only (the session is kept; the password never is)
    *  - reporter_pending: signed out again, the caller shows "waiting for approval"
+   *    (unless keepPendingSession is true: the verified-reporter application screen needs
+   *    the session to show the status and to upload documents)
    *  - anything else: signed out with the same generic answer as a wrong password
    */
-  async signIn(email: string, password: string): Promise<SignInResult> {
+  async signIn(email: string, password: string, keepPendingSession = false): Promise<SignInResult> {
     const { error } = await this.client.auth.signInWithPassword({ email, password });
     if (error) return { status: 'denied' };
 
@@ -108,7 +110,7 @@ export class AuthService {
       return { status: 'reporter' };
     }
     if (role === 'reporter_pending') {
-      await this.signOut();
+      if (!keepPendingSession) await this.signOut();
       return { status: 'pending' };
     }
     if (role !== 'admin') {

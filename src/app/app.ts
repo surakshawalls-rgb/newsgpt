@@ -12,7 +12,7 @@ import { PushNotificationService } from './core/services/push-notification.servi
 
 /** Pages that render without the public top bar and prompts. */
 function isStandalonePath(path: string): boolean {
-  return /^\/(admin|reporter|login)(?:[/?#]|$)/.test(path);
+  return /^\/(admin|reporter|login|apply)(?:[/?#]|$)/.test(path);
 }
 
 @Component({
