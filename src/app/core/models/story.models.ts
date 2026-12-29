@@ -50,7 +50,7 @@ export interface StoryInput {
   imagePath: string | null;
 }
 
-export type SaveFailure = 'invalid' | 'locked' | 'limit' | 'denied' | 'failed';
+export type SaveFailure = 'invalid' | 'locked' | 'limit' | 'trial' | 'denied' | 'failed';
 export type SaveResult =
   | { ok: true; id: string; status: StoryStatus }
   | { ok: false; reason: SaveFailure };

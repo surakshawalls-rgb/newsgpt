@@ -94,6 +94,8 @@ export type SubmitProblem =
   | 'consent'
   | 'already'
   | 'not_allowed'
+  | 'too_many'
+  | 'phone_used'
   | 'failed';
 
 /** Turns the database's error text into one of a few cases the screen can explain. */
@@ -107,5 +109,7 @@ export function mapSubmitError(message: string | undefined): SubmitProblem {
   if (text.includes('consent')) return 'consent';
   if (text.includes('already submitted')) return 'already';
   if (text.includes('not allowed')) return 'not_allowed';
+  if (text.includes('too many attempts')) return 'too_many';
+  if (text.includes('phone not accepted')) return 'phone_used';
   return 'failed';
 }

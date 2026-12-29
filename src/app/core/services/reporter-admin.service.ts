@@ -10,6 +10,8 @@ export interface ReporterRow {
   confirmed: boolean;
 }
 
+export interface TrialRow { user_id: string; lifted: boolean; active: boolean; approved: number; waiting: number; approved_needed: number; max_waiting: number; }
+
 export interface VerificationRow {
   user_id: string; name: string; email: string; phone: string;
   id_type: 'voter_id' | 'driving_licence' | 'pan' | 'press_card';
@@ -78,6 +80,16 @@ export class ReporterAdminService {
     if (!paths.length) return { ok: true, cleaned: true };
     const removed = await this.auth.db.storage.from(BUCKET).remove(paths);
     return { ok: true, cleaned: !removed.error };
+  }
+
+  async trials(): Promise<TrialRow[] | null> {
+    const { data, error } = await this.auth.db.rpc('admin_reporter_trials');
+    return error ? null : (data as TrialRow[]);
+  }
+
+  async setTrialLifted(id: string, lifted: boolean): Promise<boolean> {
+    const { error } = await this.auth.db.rpc('admin_set_trial_lifted', { p_user_id: id, p_lifted: lifted });
+    return !error;
   }
 
   async manage(id: string, action: string, area: string | null = null): Promise<boolean> {

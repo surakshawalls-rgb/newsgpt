@@ -448,6 +448,10 @@ export class ApplyComponent implements OnInit, OnDestroy {
         return this.t('आगे बढ़ने के लिए सहमति ज़रूरी है।', 'Your consent is needed to continue.');
       case 'not_allowed':
         return this.t('यह खाता आवेदन नहीं कर सकता। फिर से साइन इन करें।', 'This account cannot apply. Please sign in again.');
+      case 'too_many':
+        return this.t('आपने कई बार आवेदन भेज दिया है। 7 दिन बाद फिर कोशिश करें, या हमसे संपर्क करें।', 'You have sent too many applications. Please try again after 7 days, or contact us.');
+      case 'phone_used':
+        return this.t('इस फ़ोन नंबर से अभी नया आवेदन नहीं लिया जा सकता। अगर आपने पहले आवेदन किया है तो हमारे फ़ोन का इंतज़ार करें।', 'This phone number cannot be used for a new application right now. If you applied before, please wait for our call.');
       default:
         return this.t('आवेदन नहीं भेजा जा सका। थोड़ी देर बाद फिर प्रयास करें।', 'Your application could not be sent. Please try again shortly.');
     }

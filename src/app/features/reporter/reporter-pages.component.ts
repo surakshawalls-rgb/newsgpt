@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { LanguageService } from '../../core/services/language.service';
-import { DashboardStory, MyProfile, ReporterAlert, ReporterPortalService } from '../../core/services/reporter-portal.service';
+import { DashboardStory, MyProfile, ReporterAlert, ReporterPortalService, TrialStatus } from '../../core/services/reporter-portal.service';
 
 const CARD = `article{padding:14px;margin-bottom:10px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-card)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
@@ -16,6 +16,21 @@ input,select,button{min-height:40px;padding:0 12px;border:1px solid var(--color-
   template: `
     <h1>{{ lang.t('डैशबोर्ड', 'Dashboard') }}</h1>
     @if (failed()) { <p role="alert">{{ lang.t('लोड नहीं हो सका।', 'Could not load.') }}</p> }
+    @if (trial(); as t) {
+      @if (t.active) {
+        <article class="trial" role="note">
+          <strong>{{ lang.t('ट्रायल अवधि', 'Trial period') }}</strong>
+          {{ lang.t(
+            'एक समय पर ' + t.max_waiting + ' खबरें समीक्षा में रह सकती हैं। अभी ' + t.waiting + ' प्रतीक्षा में हैं, आप ' + t.remaining + ' और जमा कर सकते हैं।',
+            'You can have ' + t.max_waiting + ' stories in review at a time. ' + t.waiting + ' waiting now, so you can submit ' + t.remaining + ' more.'
+          ) }}
+          {{ lang.t(
+            t.approved_needed + ' खबरें स्वीकृत होने पर सीमा हट जाएगी (' + t.approved + '/' + t.approved_needed + ')।',
+            'The limit lifts after ' + t.approved_needed + ' approved stories (' + t.approved + '/' + t.approved_needed + ').'
+          ) }}
+        </article>
+      }
+    }
     <div class="grid">
       @for (c of counts(); track c.status) {
         <article>{{ lang.t(c.hi, c.en) }}<strong>{{ c.n }}</strong></article>
@@ -33,6 +48,7 @@ export class ReporterDashboardComponent implements OnInit {
   readonly lang = inject(LanguageService);
   readonly stories = signal<DashboardStory[]>([]);
   readonly failed = signal(false);
+  readonly trial = signal<TrialStatus | null>(null);
   readonly counts = computed(() =>
     [
       { status: 'draft', hi: 'ड्राफ़्ट', en: 'Draft' },
@@ -46,6 +62,7 @@ export class ReporterDashboardComponent implements OnInit {
     const rows = await this.api.dashboard();
     this.failed.set(!rows);
     this.stories.set(rows ?? []);
+    this.trial.set(await this.api.trial());
   }
 }
 

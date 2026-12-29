@@ -225,6 +225,11 @@ export class ReporterPublishComponent implements OnInit, OnDestroy {
         return this.lang.t('यह खबर अब बदली नहीं जा सकती।', 'This story can no longer be edited.');
       case 'limit':
         return this.lang.t('आज की सीमा पूरी हो गई। कल फिर कोशिश करें।', 'You have reached today’s limit. Try again tomorrow.');
+      case 'trial':
+        return this.lang.t(
+          'ट्रायल अवधि में एक समय पर 3 खबरें ही समीक्षा में रह सकती हैं। किसी एक का फ़ैसला होने तक इसे ड्राफ़्ट में सहेजें। 5 खबरें स्वीकृत होने पर यह सीमा हट जाती है।',
+          'During your trial you can have only 3 stories in review at a time. Save this as a draft until one is decided. The limit lifts after 5 approved stories.',
+        );
       case 'denied':
         return this.lang.t('आपके खाते को लिखने की अनुमति नहीं है।', 'Your account is not allowed to write stories.');
       default:

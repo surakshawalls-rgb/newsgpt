@@ -81,6 +81,8 @@ export class ReporterService {
         return 'locked';
       case '54000':
         return 'limit';
+      case 'NG001':
+        return 'trial';
       case '42501':
         return 'denied';
       default:
