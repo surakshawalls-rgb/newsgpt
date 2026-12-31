@@ -113,19 +113,41 @@
               <strong>▶ {{ lang.t('YouTube URL → ट्रांसक्रिप्ट व AI खबर', 'YouTube URL → Transcript & AI Draft') }}</strong>
             </div>
             <div class="yt-row">
-              <input class="ui-input" type="url" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" placeholder="https://www.youtube.com/watch?v=..." />
-              <button type="button" class="ui-button ui-button-primary" (click)="loadYoutube()" [disabled]="youtubeBusy() || !youtubeUrl().trim()">
+              <input class="ui-input" type="url" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" placeholder="https://www.youtube.com/watch?v=... या 11-अक्षर ID" />
+              <button type="button" class="ui-button ui-button-primary" (click)="loadYoutube()" [disabled]="youtubeBusy() || !youtubeUrl().trim() || !rightsConfirmed()">
                 {{ youtubeBusy() ? lang.t('ला रहे हैं…', 'Fetching…') : lang.t('ट्रांसक्रिप्ट लाएं', 'Fetch & Draft') }}
               </button>
             </div>
+            <label class="field-label" style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:500">
+              <input type="checkbox" [ngModel]="rightsConfirmed()" (ngModelChange)="rightsConfirmed.set($event)" />
+              <span>{{ lang.t('मैं पुष्टि करता/करती हूँ कि मेरे पास इस वीडियो/कैप्शन को समाचार ड्राफ्ट में उपयोग करने का अधिकार या अनुमति है।', 'I confirm I own or have permission to process this video/captions for drafting.') }}</span>
+            </label>
             @if (youtubeMeta(); as yt) {
               <div class="yt-preview">
                 <img [src]="yt.thumbnailUrl" alt="" />
                 <div>
                   <strong>{{ yt.title }}</strong>
-                  <small>{{ yt.author }} · {{ yt.hasCaptions ? lang.t('कैप्शन प्राप्त', 'Captions extracted') : lang.t('कैप्शन उपलब्ध नहीं', 'No public captions') }}</small>
+                  <small>
+                    {{ yt.author }} ·
+                    {{ yt.hasCaptions ? lang.t('कैप्शन प्राप्त', 'Captions extracted') : lang.t('कैप्शन उपलब्ध नहीं', 'No public captions') }}
+                    @if (yt.languageFallback) { · {{ lang.t('मूल भाषा:', 'Original:') }} {{ yt.language.toUpperCase() }} }
+                    @if (yt.quality === 'needs_review') { · ⚠ {{ lang.t('गुणवत्ता जांचें', 'Review quality') }} }
+                    @if (yt.partial) { · {{ lang.t('आंशिक भाग', 'Partial range') }} }
+                  </small>
                 </div>
               </div>
+              @if (yt.topics && yt.topics.length > 1) {
+                <div style="margin-top:10px">
+                  <small class="field-label">{{ lang.t('खबर के अनुसार अलग-अलग हिस्से (एक चुनें):', 'Detected stories in this video (pick one):') }}</small>
+                  <div style="display:grid;gap:6px;margin-top:6px">
+                    @for (t of yt.topics.slice(0, 12); track t.startSec) {
+                      <button type="button" class="ui-button" style="text-align:left;justify-content:flex-start;height:auto;padding:8px 10px;line-height:1.35;white-space:normal" [class.ui-button-primary]="selectedRangeLabel() === t.label" [class.ui-button-secondary]="selectedRangeLabel() !== t.label" (click)="loadYoutube(t)">
+                        <span><strong>{{ t.label }}</strong> · {{ t.preview }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             }
           </section>
         }
@@ -142,14 +164,30 @@
       <!-- Extracted Text + Extra Words Panel for AI Modes -->
       @if (activeMode() !== 'write') {
         <section class="source-card">
-          <label class="field-label" for="extracted-text">
-            {{ activeMode() === 'youtube' ? lang.t('ट्रांसक्रिप्ट / मुख्य पाठ', 'Transcript / Source text') : lang.t('OCR द्वारा निकाला गया पाठ (संपादित कर सकते हैं)', 'Extracted OCR text (editable)') }}
-            @if (ocrConfidence() !== null) {
-              <span class="conf-pill">{{ ocrConfidence() }}%</span>
-            }
-          </label>
-          <textarea id="extracted-text" rows="4" class="ui-input" [ngModel]="extractedText()" (ngModelChange)="extractedText.set($event)"
-            [placeholder]="lang.t('यहाँ स्कैन या ट्रांसक्रिप्ट का टेक्स्ट दिखेगा… आप हाथ से भी पेस्ट कर सकते हैं।', 'OCR or transcript text appears here… you can also paste text manually.')"></textarea>
+          <div class="capture-actions" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+            <label class="field-label" for="extracted-text" style="margin:0">
+              {{ activeMode() === 'youtube' ? lang.t('अधिकृत ट्रांसक्रिप्ट / मुख्य पाठ', 'Authorized transcript / Source text') : lang.t('OCR द्वारा निकाला गया पाठ (संपादित कर सकते हैं)', 'Extracted OCR text (editable)') }}
+              @if (ocrConfidence() !== null) {
+                <span class="conf-pill">{{ ocrConfidence() }}%</span>
+              }
+            </label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="ui-button ui-button-secondary" (click)="pasteFromClipboard()">
+                📋 {{ lang.t('पेस्ट करें', 'Paste') }}
+              </button>
+              <label class="ui-button ui-button-secondary" style="cursor:pointer">
+                📄 .txt/.srt/.vtt
+                <input type="file" accept=".txt,.srt,.vtt,text/plain" hidden (change)="onTranscriptFile($event)" />
+              </label>
+            </div>
+          </div>
+          <details [open]="!extractedText() || activeMode() !== 'youtube'">
+            <summary class="field-label" style="cursor:pointer;margin-bottom:6px">
+              {{ lang.t('स्रोत पाठ देखें / संपादित करें (केवल संपादक)', 'Show / edit source text (editor only)') }}
+            </summary>
+            <textarea id="extracted-text" rows="4" class="ui-input" [ngModel]="extractedText()" (ngModelChange)="extractedText.set($event)"
+              [placeholder]="lang.t('यहाँ स्कैन या ट्रांसक्रिप्ट का टेक्स्ट दिखेगा… आप हाथ से भी पेस्ट कर सकते हैं।', 'OCR or transcript text appears here… you can also paste text manually.')"></textarea>
+          </details>
 
           <label class="field-label" for="extra-notes">
             {{ lang.t('अतिरिक्त शब्द / संदर्भ (वैकल्पिक — खबर में जुड़ेंगे)', 'Additional words / context (optional — woven into the draft)') }}
@@ -158,12 +196,72 @@
             [placeholder]="lang.t('उदा: स्थान, प्रत्यक्षदर्शी का बयान, या अपनी रिपोर्टिंग के 1-2 वाक्य…', 'e.g. locality, eyewitness quote, or extra reporting lines to include…')"></textarea>
 
           <div class="capture-actions">
+            <button type="button" class="ui-button" [class.ui-button-primary]="draftStyle() === 'standard'" [class.ui-button-secondary]="draftStyle() !== 'standard'" (click)="draftStyle.set('standard')">
+              {{ lang.t('सामान्य', 'Standard') }}
+            </button>
+            <button type="button" class="ui-button" [class.ui-button-primary]="draftStyle() === 'trending'" [class.ui-button-secondary]="draftStyle() !== 'trending'" (click)="draftStyle.set('trending')">
+              {{ lang.t('ट्रेंडिंग', 'Trending') }}
+            </button>
+            <button type="button" class="ui-button" [class.ui-button-primary]="draftStyle() === 'breaking'" [class.ui-button-secondary]="draftStyle() !== 'breaking'" (click)="draftStyle.set('breaking')">
+              {{ lang.t('ब्रेकिंग स्टाइल', 'Breaking style') }}
+            </button>
+          </div>
+          <div class="capture-actions">
             <button type="button" class="ui-button ui-button-primary" (click)="generateAiDraft(false)" [disabled]="drafting()">
               ✦ {{ drafting() ? lang.t('ड्राफ्ट बन रहा है…', 'Drafting…') : lang.t('AI ड्राफ्ट बनाएं', 'Generate AI Draft') }}
+            </button>
+            <button type="button" class="ui-button ui-button-secondary" (click)="refreshDetectedStories()" [disabled]="!extractedText().trim()">
+              ⚡ {{ lang.t('सभी खबरें अलग करें', 'Split into Stories') }}
             </button>
             <button type="button" class="ui-button ui-button-secondary" (click)="generateAiDraft(true)" [disabled]="drafting()">
               ↻ {{ lang.t('नए शीर्षक सुझाएं', 'New Headlines') }}
             </button>
+          </div>
+        </section>
+      }
+
+      <!-- Detected Independent Stories List -->
+      @if (detectedStories().length > 0) {
+        <section class="source-card" aria-label="Detected news stories">
+          <div class="card-head" style="flex-wrap:wrap;gap:8px">
+            <strong>{{ lang.t('अलग की गई खबरें', 'Detected Stories') }} ({{ detectedStories().length }})</strong>
+            @if (detectedStories().length > 1) {
+              <button type="button" class="ui-button ui-button-primary" (click)="saveAllDetectedDrafts()" [disabled]="bulkSaving()">
+                {{ bulkSaving() ? lang.t('सहेजा जा रहा है…', 'Saving…') : lang.t('सभी को अलग ड्राफ्ट सहेजें', 'Save All as Drafts') }}
+              </button>
+            }
+          </div>
+          <div style="display:grid;gap:8px;margin-top:8px">
+            @for (story of detectedStories(); track story.id; let i = $index) {
+              <article style="padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-elevated);display:grid;gap:6px"
+                [style.border-color]="activeStoryId() === story.id ? 'var(--color-primary)' : null">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                  <strong style="font-size:14px;color:var(--color-ink);line-height:1.35">{{ story.headline }}</strong>
+                  <span class="conf-pill" [style.color]="story.consistency.ok ? '#047857' : '#b45309'">
+                    {{ story.consistency.ok ? '✓' : '⚠' }} {{ story.consistency.score }}%
+                  </span>
+                </div>
+                <small style="color:var(--color-muted)">
+                  @if (story.timeLabel) { {{ story.timeLabel }} · }
+                  {{ topicLabel(story.category, lang.language()) }}
+                  @if (story.locations.length > 0) { · {{ story.locations.join(', ') }} }
+                  @if (story.keywords.length > 0) { · {{ story.keywords.slice(0, 3).join(', ') }} }
+                </small>
+                @if (!story.consistency.ok && story.consistency.warnings.length > 0) {
+                  <small style="color:#b45309">{{ story.consistency.warnings[0] }}</small>
+                }
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="ui-button ui-button-primary" (click)="selectDetectedStory(story)">{{ lang.t('चुनें', 'Use Draft') }}</button>
+                  @if (i < detectedStories().length - 1) {
+                    <button type="button" class="ui-button ui-button-secondary" (click)="mergeWithNextStory(i)">{{ lang.t('अगली से जोड़ें', 'Merge Next') }}</button>
+                  }
+                  @if (story.sentenceCount >= 2) {
+                    <button type="button" class="ui-button ui-button-secondary" (click)="splitDetectedStory(i)">{{ lang.t('विभाजित करें', 'Split') }}</button>
+                  }
+                  <button type="button" class="ui-button ui-button-secondary" (click)="removeDetectedStory(i)">{{ lang.t('हटाएं', 'Remove') }}</button>
+                </div>
+              </article>
+            }
           </div>
         </section>
       }
@@ -200,6 +298,16 @@
       </div>
     } @else {
       <form class="editor-card" (submit)="$event.preventDefault()">
+        @if (consistencyCheck(); as cc) {
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--color-border);margin-bottom:10px;font-size:12.5px"
+            [style.background]="cc.ok ? 'rgba(4,120,87,0.08)' : 'rgba(180,83,9,0.1)'"
+            [style.color]="cc.ok ? '#047857' : '#b45309'">
+            <strong>{{ cc.ok ? lang.t('✓ शीर्षक और विवरण मेल खाते हैं', '✓ Headline matches description') : lang.t('⚠ शीर्षक और विवरण की जाँच करें', '⚠ Check headline–description match') }} ({{ cc.score }}%)</strong>
+            @for (w of cc.warnings; track w) {
+              <div style="margin-top:3px">• {{ w }}</div>
+            }
+          </div>
+        }
         <label class="field-label" for="headline">{{ lang.t('शीर्षक', 'Headline') }}</label>
         <input id="headline" name="headline" type="text" class="ui-input" maxlength="200" [disabled]="locked() || busy()" [ngModel]="headline()" (ngModelChange)="headline.set($event)" />
         <small class="count">{{ headline().trim().length }}/{{ limits.headlineMax }}</small>

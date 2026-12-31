@@ -23,9 +23,11 @@ import { NewsAiService } from '../../core/services/news-ai.service';
 import {
   NewsStudioService,
   OcrLangMode,
+  StudioDraftStyle,
   StudioSourceMode,
   YouTubeTranscriptResult,
 } from '../../core/services/news-studio.service';
+import type { DetectedStoryCandidate } from '../../core/utils/story-segmenter';
 import { ReporterService } from '../../core/services/reporter.service';
 import {
   ReporterStoryTemplate,
@@ -72,10 +74,16 @@ export class AiNewsStudioComponent implements OnInit, OnDestroy {
   readonly extractedText = signal('');
   readonly extraNotes = signal('');
   readonly aiHeadlines = signal<string[]>([]);
+  readonly draftStyle = signal<StudioDraftStyle>('standard');
   readonly draftEngine = signal<'on-device' | 'local-nlp'>('local-nlp');
+  readonly detectedStories = signal<DetectedStoryCandidate[]>([]);
+  readonly activeStoryId = signal<string | null>(null);
+  readonly bulkSaving = signal(false);
   readonly youtubeUrl = signal('');
   readonly youtubeBusy = signal(false);
   readonly youtubeMeta = signal<YouTubeTranscriptResult | null>(null);
+  readonly rightsConfirmed = signal(false);
+  readonly selectedRangeLabel = signal('');
   readonly drafting = signal(false);
   readonly shuffleCount = signal(0);
 
@@ -108,6 +116,13 @@ export class AiNewsStudioComponent implements OnInit, OnDestroy {
   readonly draftAnalysis = computed(() =>
     this.ai.analyzeDraft(this.headline(), this.content(), this.language()),
   );
+
+  readonly consistencyCheck = computed(() => {
+    const h = this.headline().trim();
+    const c = this.content().trim();
+    if (h.length < 6 || c.length < 20) return null;
+    return this.studio.validateConsistency(h, c);
+  });
 
   readonly valid = computed(() => {
     const h = this.headline().trim().length;
@@ -307,47 +322,106 @@ export class AiNewsStudioComponent implements OnInit, OnDestroy {
     }
   }
 
-  async loadYoutube(): Promise<void> {
+  async loadYoutube(range?: { startSec: number; endSec: number; label: string }): Promise<void> {
     const url = this.youtubeUrl().trim();
     if (!url || this.youtubeBusy()) return;
+    if (!this.rightsConfirmed()) {
+      this.notify(
+        this.lang.t(
+          'कृपया पहले पुष्टि करें कि आपके पास इस स्रोत के उपयोग की अनुमति है।',
+          'Please confirm you own or have permission to process this source first.',
+        ),
+        true,
+      );
+      return;
+    }
     this.youtubeBusy.set(true);
     this.message.set('');
-    this.youtubeMeta.set(null);
+    if (!range) {
+      this.youtubeMeta.set(null);
+      this.selectedRangeLabel.set('');
+    } else {
+      this.selectedRangeLabel.set(range.label);
+    }
     try {
-      const data = await this.studio.fetchYoutubeTranscript(url, this.language());
+      const data = await this.studio.fetchYoutubeTranscript(url, this.language(), range);
       this.youtubeMeta.set(data);
       this.sourceUrl.set(data.watchUrl);
       if (data.hasCaptions && data.transcript) {
         this.extractedText.set(data.transcript);
+        this.refreshDetectedStories(data.transcript, data.segments);
         await this.generateAiDraft(false);
+        const langNote = data.languageFallback
+          ? this.lang.t(` (मूल भाषा: ${data.language.toUpperCase()})`, ` (original caption: ${data.language.toUpperCase()})`)
+          : '';
+        const qualityNote =
+          data.quality === 'needs_review'
+            ? this.lang.t(' · कृपया कैप्शन गुणवत्ता की समीक्षा करें।', ' · Please review caption quality.')
+            : '';
         this.notify(
           this.lang.t(
-            'YouTube ट्रांसक्रिप्ट प्राप्त हुआ और AI ड्राफ्ट तैयार है!',
-            'YouTube transcript fetched and AI news draft generated!',
+            `YouTube ट्रांसक्रिप्ट तैयार है${langNote}${qualityNote}`,
+            `YouTube transcript ready${langNote}${qualityNote}`,
           ),
           false,
         );
       } else {
         this.extractedText.set('');
+        await this.generateAiDraft(false);
         this.notify(
           this.lang.t(
-            'वीडियो मिला, पर ऑटो-कैप्शन उपलब्ध नहीं हैं। नीचे ट्रांसक्रिप्ट/नोट्स पेस्ट कर AI ड्राफ्ट बनाएं।',
-            'Video loaded, but captions are unavailable. Paste transcript notes below to generate an AI draft.',
+            'वीडियो मिला, पर सार्वजनिक कैप्शन उपलब्ध नहीं हैं। नीचे अधिकृत ट्रांसक्रिप्ट/नोट्स पेस्ट करें या .txt/.srt/.vtt फ़ाइल चुनें।',
+            'Video loaded, but public captions are unavailable. Paste authorized notes or import a .txt/.srt/.vtt file below.',
           ),
-          true,
+          false,
         );
       }
-    } catch {
+    } catch (err: unknown) {
+      const apiErr = (err as { error?: { error?: { code?: string; message?: string } | string } })?.error?.error;
+      const detail = typeof apiErr === 'object' ? apiErr?.message : typeof apiErr === 'string' ? apiErr : '';
       this.notify(
-        this.lang.t(
-          'कृपया सही YouTube वीडियो URL दर्ज करें या इंटरनेट जांचें।',
-          'Please enter a valid YouTube URL or check your connection.',
-        ),
+        detail ||
+          this.lang.t(
+            'YouTube ट्रांसक्रिप्ट अभी उपलब्ध नहीं है। आप नीचे मैन्युअल टेक्स्ट या .txt/.srt/.vtt फ़ाइल जोड़ सकते हैं।',
+            'Transcript could not be fetched right now. Paste notes or import a .txt/.srt/.vtt file manually.',
+          ),
         true,
       );
     } finally {
       this.youtubeBusy.set(false);
     }
+  }
+
+  async pasteFromClipboard(): Promise<void> {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text?.trim()) {
+        this.extractedText.set(text.trim());
+        this.notify(this.lang.t('क्लिपबोर्ड से पाठ जोड़ा गया।', 'Pasted text from clipboard.'), false);
+      }
+    } catch {
+      this.notify(
+        this.lang.t('ब्राउज़र ने क्लिपबोर्ड अनुमति नहीं दी — बॉक्स में सीधे पेस्ट करें।', 'Clipboard permission denied — paste directly into the box.'),
+        true,
+      );
+    }
+  }
+
+  async onTranscriptFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const parsed = await this.studio.parseTranscriptFile(file);
+    if (!parsed.ok || !parsed.text) {
+      this.notify(parsed.error ?? this.lang.t('फ़ाइल पढ़ी नहीं जा सकी।', 'Could not read transcript file.'), true);
+      return;
+    }
+    this.extractedText.set(parsed.text);
+    this.notify(
+      this.lang.t(`फ़ाइल से पाठ लोड हुआ (${file.name})। अब AI ड्राफ्ट बनाएं।`, `Loaded text from ${file.name}. Tap Generate AI Draft.`),
+      false,
+    );
   }
 
   async generateAiDraft(shuffle = false): Promise<void> {
@@ -379,6 +453,7 @@ export class AiNewsStudioComponent implements OnInit, OnDestroy {
 
       const draft = await this.studio.draftFromSource({
         sourceMode: this.activeMode(),
+        draftStyle: this.draftStyle(),
         rawText: raw || extra,
         language: this.language(),
         area: this.area(),
@@ -390,15 +465,186 @@ export class AiNewsStudioComponent implements OnInit, OnDestroy {
 
       this.aiHeadlines.set(draft.headlines);
       this.draftEngine.set(draft.engine);
-      if (draft.headlines[0]) this.headline.set(draft.headlines[0]);
-      if (!shuffle || !this.content().trim()) {
+      const hasEdits = this.content().trim().length > 0 && !shuffle;
+      const shouldReplace =
+        !hasEdits ||
+        typeof window === 'undefined' ||
+        window.confirm(
+          this.lang.t(
+            'क्या मौजूदा ड्राफ्ट को नए AI ड्राफ्ट से बदलें? (रद्द करने पर आपका पाठ सुरक्षित रहेगा)',
+            'Replace your current draft text with the newly generated draft?',
+          ),
+        );
+      if (shouldReplace) {
+        if (draft.headlines[0]) this.headline.set(draft.headlines[0]);
         this.content.set(draft.body);
-      } else if (extra) {
-        this.content.set(draft.body);
+      } else if (shuffle && draft.headlines[0]) {
+        this.headline.set(draft.headlines[0]);
       }
       if (draft.suggestedCategory) this.category.set(draft.suggestedCategory);
+      if (draft.needsLocationConfirmation) {
+        this.notify(
+          this.lang.t(
+            'कृपया नीचे क्षेत्र (जिला) की पुष्टि करें — स्थान स्वतः नहीं जोड़ा गया है।',
+            'Please confirm the district below — no location was assumed automatically.',
+          ),
+          false,
+        );
+      }
     } finally {
       this.drafting.set(false);
+    }
+  }
+
+  refreshDetectedStories(rawOverride?: string, timedSegments?: YouTubeTranscriptResult['segments']): void {
+    const raw = (rawOverride ?? this.extractedText()).trim();
+    if (!raw) {
+      this.detectedStories.set([]);
+      return;
+    }
+    const yt = this.youtubeMeta();
+    const sourceLabel =
+      this.activeMode() === 'youtube' && yt
+        ? `${yt.author} (YouTube: ${yt.watchUrl})`
+        : undefined;
+    const stories = this.studio.detectStories({
+      rawText: raw,
+      language: this.language(),
+      area: this.area(),
+      sourceLabel,
+      timedSegments: timedSegments ?? yt?.segments,
+      style: this.draftStyle(),
+    });
+    this.detectedStories.set(stories);
+    if (stories.length > 0 && !this.activeStoryId()) {
+      this.activeStoryId.set(stories[0].id);
+    }
+  }
+
+  selectDetectedStory(story: DetectedStoryCandidate): void {
+    const hasEdits = this.content().trim().length > 0 && this.activeStoryId() !== story.id;
+    if (
+      hasEdits &&
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        this.lang.t(
+          'क्या मौजूदा संपादन को इस खबर के ड्राफ्ट से बदलें?',
+          'Replace the current editor text with this story draft?',
+        ),
+      )
+    ) {
+      return;
+    }
+    this.activeStoryId.set(story.id);
+    this.headline.set(story.headline);
+    this.content.set(story.body);
+    this.category.set(story.category);
+    if (!this.areaFixed() && story.locations[0]) this.area.set(story.locations[0]);
+    this.isBreaking.set(false); // Breaking always requires explicit editorial confirmation!
+    this.notify(
+      story.consistency.ok
+        ? this.lang.t(`खबर लोड हुई (संगति: ${story.consistency.score}%)।`, `Story loaded (consistency: ${story.consistency.score}%).`)
+        : this.lang.t(`खबर लोड हुई — कृपया चेतावनी जांचें (${story.consistency.score}%)।`, `Story loaded — review consistency warnings (${story.consistency.score}%).`),
+      !story.consistency.ok,
+    );
+  }
+
+  mergeWithNextStory(index: number): void {
+    const list = this.detectedStories();
+    if (index < 0 || index >= list.length - 1) return;
+    const combinedText = `${list[index].sourceText} ${list[index + 1].sourceText}`;
+    const yt = this.youtubeMeta();
+    const rebuilt = this.studio.detectStories({
+      rawText: combinedText,
+      language: this.language(),
+      area: this.area(),
+      sourceLabel: yt ? `${yt.author} (YouTube: ${yt.watchUrl})` : undefined,
+      style: this.draftStyle(),
+    });
+    const merged: DetectedStoryCandidate = {
+      ...(rebuilt[0] ?? list[index]),
+      id: `${list[index].id}-m`,
+      index,
+      startSec: list[index].startSec,
+      endSec: list[index + 1].endSec,
+      timeLabel:
+        list[index].startSec !== null && list[index + 1].endSec !== null
+          ? `${list[index].timeLabel.split('–')[0].trim()} – ${list[index + 1].timeLabel.split('–')[1]?.trim() ?? ''}`
+          : list[index].timeLabel,
+    };
+    const next = [...list.slice(0, index), merged, ...list.slice(index + 2)];
+    this.detectedStories.set(next);
+  }
+
+  splitDetectedStory(index: number): void {
+    const list = this.detectedStories();
+    const target = list[index];
+    if (!target) return;
+    const parts = target.sourceText.split(/(?<=[।.?!])\s+/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 2) return;
+    const mid = Math.ceil(parts.length / 2);
+    const yt = this.youtubeMeta();
+    const sourceLabel = yt ? `${yt.author} (YouTube: ${yt.watchUrl})` : undefined;
+    const first = this.studio.detectStories({ rawText: parts.slice(0, mid).join(' '), language: this.language(), area: this.area(), sourceLabel, style: this.draftStyle() })[0];
+    const second = this.studio.detectStories({ rawText: parts.slice(mid).join(' '), language: this.language(), area: this.area(), sourceLabel, style: this.draftStyle() })[0];
+    const replacement = [first, second].filter((s): s is DetectedStoryCandidate => Boolean(s));
+    if (replacement.length === 0) return;
+    this.detectedStories.set([...list.slice(0, index), ...replacement, ...list.slice(index + 1)]);
+  }
+
+  removeDetectedStory(index: number): void {
+    this.detectedStories.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  async saveAllDetectedDrafts(): Promise<void> {
+    const list = this.detectedStories().filter(
+      (s) => s.headline.trim().length >= STORY_LIMITS.headlineMin && s.body.trim().length >= STORY_LIMITS.contentMin,
+    );
+    if (list.length === 0 || this.bulkSaving()) return;
+    this.bulkSaving.set(true);
+    let saved = 0;
+    try {
+      for (const story of list) {
+        const storyArea = this.areaFixed() ? this.area().trim() : (story.locations[0] || this.area().trim());
+        if (!storyArea) continue;
+        if (this.role() === 'admin') {
+          const res = await this.adminNews.publishStory({
+            headline: story.headline.trim(),
+            content: story.body.trim(),
+            category: story.category,
+            area: storyArea,
+            language: this.language(),
+            imagePath: null,
+            sourceUrl: this.sourceUrl().trim() || null,
+            isBreaking: false,
+            publish: false,
+          });
+          if (res.ok) saved++;
+        } else {
+          const res = await this.reporter.saveStory(
+            {
+              id: null,
+              headline: story.headline.trim(),
+              content: story.body.trim(),
+              category: story.category,
+              area: storyArea,
+              language: this.language(),
+              imagePath: null,
+            },
+            false,
+          );
+          if (res.ok) saved++;
+        }
+      }
+      this.notify(
+        this.lang.t(
+          `✓ ${saved}/${list.length} खबरें अलग-अलग अप्रकाशित ड्राफ्ट के रूप में सहेजी गईं।`,
+          `✓ Saved ${saved}/${list.length} separate unpublished drafts.`,
+        ),
+        saved === 0,
+      );
+    } finally {
+      this.bulkSaving.set(false);
     }
   }
 

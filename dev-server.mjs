@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { getNewsFromProvider } from './src/server/news-proxy.mjs';
-import { getYouTubeTranscript } from './src/server/youtube-transcript.mjs';
+import { getYouTubeTranscript, verifyStaffAuth } from './src/server/youtube-transcript.mjs';
 
 const api = express();
 api.get('/api/news', async (request, response) => {
@@ -31,10 +31,20 @@ api.get('/api/news', async (request, response) => {
 });
 
 api.get('/api/youtube-transcript', async (request, response) => {
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const auth = await verifyStaffAuth(request.headers.authorization);
+  if (!auth.ok) {
+    response.status(auth.code === 'PROVIDER_UNAVAILABLE' ? 503 : 401).json({
+      error: { code: auth.code ?? 'NOT_AUTHORIZED', message: auth.message ?? 'Staff sign-in required.' },
+    });
+    return;
+  }
   const url = typeof request.query['url'] === 'string' ? request.query['url'] : '';
   const lang = request.query['language'] === 'en' ? 'en' : 'hi';
-  const result = await getYouTubeTranscript(url, lang);
-  response.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=300');
+  const startSec = typeof request.query['startSec'] === 'string' ? Number(request.query['startSec']) : undefined;
+  const endSec = typeof request.query['endSec'] === 'string' ? Number(request.query['endSec']) : undefined;
+  const result = await getYouTubeTranscript(url, lang, { userId: auth.userId, startSec, endSec });
   response.status(result.status).json(result.body);
 });
 

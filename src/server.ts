@@ -7,7 +7,7 @@ import {
 import express from 'express';
 import { join } from 'node:path';
 import { getNewsFromProvider } from './server/news-proxy.mjs';
-import { getYouTubeTranscript } from './server/youtube-transcript.mjs';
+import { getYouTubeTranscript, verifyStaffAuth } from './server/youtube-transcript.mjs';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -53,11 +53,25 @@ app.get('/api/news', async (req, res, next) => {
 });
 
 app.get('/api/youtube-transcript', async (req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const auth = await verifyStaffAuth(req.headers.authorization);
+  if (!auth.ok) {
+    res.status(auth.code === 'PROVIDER_UNAVAILABLE' ? 503 : 401).json({
+      error: { code: auth.code ?? 'NOT_AUTHORIZED', message: auth.message ?? 'Staff sign-in required.' },
+    });
+    return;
+  }
   const url = typeof req.query['url'] === 'string' ? req.query['url'] : '';
   const language = req.query['language'] === 'en' ? 'en' : 'hi';
+  const startSec = typeof req.query['startSec'] === 'string' ? Number(req.query['startSec']) : undefined;
+  const endSec = typeof req.query['endSec'] === 'string' ? Number(req.query['endSec']) : undefined;
   try {
-    const result = await getYouTubeTranscript(url, language);
-    res.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=300');
+    const result = await getYouTubeTranscript(url, language, {
+      userId: auth.userId,
+      startSec,
+      endSec,
+    });
     res.status(result.status).json(result.body);
   } catch (error) {
     next(error);
