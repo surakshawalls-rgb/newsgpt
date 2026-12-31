@@ -1,92 +1,100 @@
+<header class="app-bar">
+  <div class="bar-left">
+    <span class="bar-logo" aria-hidden="true">N</span>
+    <span class="bar-title">
+      {{ topNews() ? lang.t('प्रमुख खबरें', 'Top News') : activeCategory() === 'सभी' ? lang.t('न्यूज़ जीपीटी', 'NewsGPT') : label(activeCategory()) }}
+    </span>
+    @if (!isOnline()) {
+      <span class="offline-pill" role="status">{{ lang.t('ऑफ़लाइन', 'Offline') }}</span>
+    }
+  </div>
+  <div class="bar-actions">
+    <button
+      type="button"
+      class="pager-btn"
+      style="min-height:34px;min-width:auto;padding:0 10px;font-size:12px"
+      (click)="openLocationPicker()"
+      [attr.aria-label]="lang.t('स्थान बदलें', 'Change location')"
+    >
+      📍 {{ location.area()?.district ?? lang.t('जिला', 'Area') }} ▾
+    </button>
+    <button
+      type="button"
+      class="icon-action"
+      (click)="reload(true)"
+      [disabled]="loading() || refreshing()"
+      [attr.aria-label]="lang.t('खबरें ताज़ा करें', 'Refresh news')"
+    >
+      <svg viewBox="0 0 24 24" [class.spin]="refreshing()"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" /></svg>
+    </button>
+    <button
+      type="button"
+      class="icon-action"
+      (click)="settingsOpen.set(true)"
+      [attr.aria-label]="lang.t('सेटिंग्स और विकल्प', 'Settings and options')"
+      aria-haspopup="dialog"
+    >
+      <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="cat-tabs no-scrollbar" [attr.aria-label]="lang.t('समाचार श्रेणियां', 'News categories')">
+  <button type="button" class="cat-tab" [class.active]="!topNews() && activeCategory() === 'सभी'" [attr.aria-pressed]="!topNews() && activeCategory() === 'सभी'" (click)="selectCategory('सभी')">
+    {{ lang.t('सभी', 'All') }}
+  </button>
+  <button type="button" class="cat-tab" [class.active]="topNews()" [attr.aria-pressed]="topNews()" (click)="selectCategory('top')">
+    {{ lang.t('प्रमुख', 'Top') }}
+  </button>
+  @for (category of categories; track category) {
+    @if (category !== 'सभी') {
+      <button type="button" class="cat-tab" [class.active]="activeCategory() === category" [attr.aria-pressed]="activeCategory() === category" (click)="selectCategory(category)">
+        {{ label(category) }}
+      </button>
+    }
+  }
+</nav>
+
 <main class="page">
-  <section class="feed-heading">
-    <div class="heading-copy">
-      <p class="eyebrow">{{ lang.t('आज की सुर्खियां', 'YOUR DAILY BRIEFING') }}</p>
-      <h1>{{ topNews() ? lang.t('प्रमुख खबरें', 'Top news') : label(activeCategory()) }}</h1>
-      <p class="subtitle">
-        {{ lang.t('भरोसेमंद स्रोतों से ताज़ा खबरें', 'Fresh stories from trusted sources') }}
-        @if (activeCategory() === 'स्थानीय समाचार' && location.area(); as area) {
-          · {{ area.district }}{{ area.state ? ', ' + area.state : '' }}
-        }
-      </p>
-    </div>
-    <div class="heading-actions">
-      <span class="updated-label connection-label" role="status">
-        <span class="status-dot" [class.is-loading]="!isOnline()"></span>
-        @if (isOnline()) {
-          {{ lang.t('इंटरनेट उपलब्ध', 'Online') }}
-        } @else if (articles().length > 0) {
-          {{ lang.t('ऑफ़लाइन · सहेजी खबरें दिख रही हैं', 'Offline · showing saved news') }}
-        } @else {
-          {{ lang.t('ऑफ़लाइन', 'Offline') }}
-        }
-      </span>
-      @if (lastUpdated(); as updatedAt) {
-        <span class="updated-label">
-          <span class="status-dot"></span>
-          {{ lang.t('अपडेट', 'Updated') }}
-          {{ updatedAt | date: 'shortTime':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
+  @if (pendingNewCount() > 0) {
+    <button type="button" class="brief-listen-btn" style="display:block;margin:0 auto 10px" (click)="applyPendingUpdates()">
+      ↑ {{ pendingNewCount() }} {{ lang.t('नई खबरें — ऊपर देखें', 'new stories — show latest') }}
+    </button>
+  }
+  @if (briefing(); as digest) {
+    <section class="brief-bar" aria-label="Daily Briefing">
+      <button type="button" class="brief-info" (click)="briefingSheetOpen.set(true)">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="brief-copy">
+          <strong>{{ digest.greeting }}</strong>
+          <small>{{ digest.totalAnalyzed }} {{ lang.t('खबरों का सार', 'stories') }}@if (digest.breakingCount > 0) { · {{ digest.breakingCount }} {{ lang.t('ब्रेकिंग', 'breaking') }}}</small>
         </span>
-      } @else if (refreshing()) {
-        <span class="updated-label">
-          <span class="status-dot is-loading"></span>
-          {{ lang.t('ताज़ा कर रहे हैं', 'Refreshing') }}
-        </span>
-      }
-      <button
-        class="refresh-button"
-        type="button"
-        [attr.aria-expanded]="readerSettings()"
-        aria-controls="reader-voice-panel"
-        (click)="toggleReaderSettings()"
-      >
-        <span aria-hidden="true">♫</span>
-        {{ lang.t('आवाज़', 'Voice') }}
       </button>
-      <button
-        class="refresh-button"
-        type="button"
-        (click)="reload(true)"
-        [disabled]="loading() || refreshing()"
-        [attr.aria-label]="lang.t('खबरें ताज़ा करें', 'Refresh news')"
-      >
-        <span aria-hidden="true">↻</span>
-        {{ lang.t('ताज़ा करें', 'Refresh') }}
-      </button>
-    </div>
-  </section>
+      <div class="brief-btns">
+        <button type="button" class="brief-listen-btn" [class.playing]="speakingBriefing()" (click)="listenToBriefing()">
+          {{ speakingBriefing() ? '■ ' + lang.t('रोकें', 'Stop') : '▶ ' + lang.t('सुनें', 'Play') }}
+        </button>
+        <button type="button" class="brief-view-btn" (click)="briefingSheetOpen.set(true)">
+          {{ lang.t('देखें', 'View') }}
+        </button>
+      </div>
+    </section>
+  }
 
   @if (readerSettings()) {
-    <section class="topics-panel" id="reader-voice-panel">
-      <div class="topics-heading">
+    <section class="panel-card animate-fade-up" id="reader-voice-panel">
+      <div class="panel-head">
         <div>
           <h2>{{ lang.t('समाचार सुनने की आवाज़', 'News reader voice') }}</h2>
-          <p>
-            {{ lang.t('अंग्रेज़ी और हिन्दी के लिए अलग-अलग आवाज़ चुनें।', 'Choose separate voices for English and Hindi.') }}
-          </p>
+          <p>{{ lang.t('अंग्रेज़ी और हिन्दी के लिए अलग-अलग आवाज़ चुनें।', 'Choose separate voices for English and Hindi.') }}</p>
         </div>
-        <button
-          class="close-topics"
-          type="button"
-          [attr.aria-label]="lang.t('बंद करें', 'Close voice settings')"
-          (click)="readerSettings.set(false)"
-        >
-          ×
-        </button>
+        <button class="close-topics" type="button" [attr.aria-label]="lang.t('बंद करें', 'Close voice settings')" (click)="readerSettings.set(false)">×</button>
       </div>
       <div class="reader-voice-options">
         <div class="reader-voice-option">
           <label for="reader-voice-en">{{ lang.t('अंग्रेज़ी आवाज़', 'English voice') }}</label>
-          <select
-            id="reader-voice-en"
-            class="topic-select"
-            [value]="reader.selectedVoices().en"
-            [disabled]="reader.voicesLoading()"
-            (change)="changeReaderVoice('en', $event)"
-          >
-            <option value="">
-              {{ lang.t('भारतीय अंग्रेज़ी (en-IN) — डिवाइस की आवाज़', 'Indian English (en-IN) — device voice') }}
-            </option>
+          <select id="reader-voice-en" class="topic-select" [value]="reader.selectedVoices().en" [disabled]="reader.voicesLoading()" (change)="changeReaderVoice('en', $event)">
+            <option value="">{{ lang.t('भारतीय अंग्रेज़ी (en-IN) — डिवाइस की आवाज़', 'Indian English (en-IN) — device voice') }}</option>
             @for (voice of reader.voicesFor('en'); track voice.voiceURI) {
               <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
             }
@@ -94,16 +102,8 @@
         </div>
         <div class="reader-voice-option">
           <label for="reader-voice-hi">{{ lang.t('हिन्दी आवाज़', 'Hindi voice') }}</label>
-          <select
-            id="reader-voice-hi"
-            class="topic-select"
-            [value]="reader.selectedVoices().hi"
-            [disabled]="reader.voicesLoading()"
-            (change)="changeReaderVoice('hi', $event)"
-          >
-            <option value="">
-              {{ lang.t('हिन्दी (भारत) — डिवाइस की आवाज़', 'Hindi (India) — device voice') }}
-            </option>
+          <select id="reader-voice-hi" class="topic-select" [value]="reader.selectedVoices().hi" [disabled]="reader.voicesLoading()" (change)="changeReaderVoice('hi', $event)">
+            <option value="">{{ lang.t('हिन्दी (भारत) — डिवाइस की आवाज़', 'Hindi (India) — device voice') }}</option>
             @for (voice of reader.voicesFor('hi'); track voice.voiceURI) {
               <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
             }
@@ -111,107 +111,32 @@
         </div>
       </div>
       @if (reader.voicesLoaded() && !reader.hasVoiceForLocale('en-IN')) {
-        <p class="refreshing-note" role="status">
-          {{
-            lang.t(
-              'अभी en-IN आवाज़ उपलब्ध नहीं है। भारतीय उच्चारण के लिए Android की टेक्स्ट-टू-स्पीच सेटिंग में English (India) वॉइस डेटा इंस्टॉल करें।',
-              'No en-IN voice is available yet. To get an Indian accent, install English (India) voice data in Android text-to-speech settings.'
-            )
-          }}
-        </p>
+        <p class="refreshing-note" role="status">{{ lang.t('अभी en-IN आवाज़ उपलब्ध नहीं है। Android की TTS सेटिंग में English (India) इंस्टॉल करें।', 'No en-IN voice found yet. Install English (India) in Android TTS settings.') }}</p>
       }
-      <p class="reader-voice-help">
-        {{
-          lang.t(
-            'Android पर: Settings → Accessibility → Text-to-speech output → अपने इंजन की सेटिंग → Install voice data → English (India)।',
-            'Android: Settings → Accessibility → Text-to-speech output → your engine settings → Install voice data → English (India).'
-          )
-        }}
-      </p>
-      <button
-        class="reader-voice-refresh"
-        type="button"
-        [disabled]="reader.voicesLoading()"
-        (click)="refreshReaderVoices()"
-      >
-        {{ lang.t('इंस्टॉल की गई आवाज़ें फिर से खोजें', 'Refresh installed voices') }}
+      <button class="reader-voice-refresh" type="button" [disabled]="reader.voicesLoading()" (click)="refreshReaderVoices()">
+        {{ lang.t('आवाज़ें फिर खोजें', 'Refresh installed voices') }}
       </button>
-      @if (reader.voicesLoading()) {
-        <p class="refreshing-note" role="status">
-          {{ lang.t('आवाज़ें लोड हो रही हैं…', 'Loading available voices…') }}
-        </p>
-      } @else if (reader.voicesLoaded() && reader.voices().length === 0) {
-        <p class="refreshing-note" role="status">
-          {{ lang.t('कोई अतिरिक्त आवाज़ नहीं मिली। डिवाइस की डिफ़ॉल्ट आवाज़ इस्तेमाल होगी।', 'No extra voices found. The device default will be used.') }}
-        </p>
-      }
       @if (readerError()) {
         <p class="refreshing-note" role="status">{{ readerError() }}</p>
       }
     </section>
   }
 
-  <nav class="category-strip" [attr.aria-label]="lang.t('समाचार श्रेणियां', 'News categories')">
-    <button class="category-chip" [class.active]="!topNews() && activeCategory() === 'सभी'"
-      [attr.aria-pressed]="!topNews() && activeCategory() === 'सभी'" (click)="selectCategory('सभी')">
-      {{ lang.t('सभी', 'All') }}
-    </button>
-    <button class="category-chip" [class.active]="topNews()" [attr.aria-pressed]="topNews()" (click)="selectCategory('top')">
-      {{ lang.t('प्रमुख खबरें', 'Top news') }}
-    </button>
-    @for (category of quickTopics; track category) {
-      <button class="category-chip" [class.active]="activeCategory() === category"
-        [attr.aria-pressed]="activeCategory() === category" (click)="selectCategory(category)">
-        {{ label(category) }}
-      </button>
-    }
-    <button
-      class="personalize-button"
-      type="button"
-      [attr.aria-expanded]="topics()"
-      (click)="toggleTopics()"
-    >
-      <span aria-hidden="true">☰</span>
-      {{ lang.t('सभी विषय', 'All topics') }}
-    </button>
-  </nav>
-
   @if (topics()) {
-    <section class="topics-panel">
-      <div class="topics-heading">
+    <section class="panel-card animate-fade-up">
+      <div class="panel-head">
         <div>
           <h2>{{ lang.t('अपनी पसंद के विषय', 'Prioritize topics') }}</h2>
-          <p>{{ lang.t('★ दबाकर अपनी पसंद की खबरें ऊपर रखें।', 'Use ★ to move preferred topics up in All.') }}</p>
+          <p>{{ lang.t('★ दबाकर पसंदीदा खबरें ऊपर रखें।', 'Star topics to move them up in All.') }}</p>
         </div>
-        <button
-          class="close-topics"
-          type="button"
-          [attr.aria-label]="lang.t('बंद करें', 'Close')"
-          (click)="topics.set(false)"
-        >
-          ×
-        </button>
+        <button class="close-topics" type="button" [attr.aria-label]="lang.t('बंद करें', 'Close')" (click)="topics.set(false)">×</button>
       </div>
       <div class="topic-grid">
         @for (category of categories; track category) {
           @if (category !== 'सभी') {
             <div class="topic-option">
-              <button
-                class="topic-select"
-                type="button"
-                (click)="selectCategory(category)"
-                [class.active]="category === activeCategory()"
-              >
-                {{ label(category) }}
-              </button>
-              <button
-                class="topic-preference"
-                type="button"
-                [class.preferred]="preferences.isPreferred(category)"
-                [attr.aria-pressed]="preferences.isPreferred(category)"
-                [attr.aria-label]="lang.t(label(category) + ' को प्राथमिकता दें', 'Prioritize ' + label(category))"
-                (click)="togglePreference(category)"
-              >
+              <button class="topic-select" type="button" (click)="selectCategory(category)" [class.active]="category === activeCategory()">{{ label(category) }}</button>
+              <button class="topic-preference" type="button" [class.preferred]="preferences.isPreferred(category)" [attr.aria-pressed]="preferences.isPreferred(category)" (click)="togglePreference(category)">
                 {{ preferences.isPreferred(category) ? '★' : '☆' }}
               </button>
             </div>
@@ -224,157 +149,328 @@
   @if (error()) {
     <div class="error-banner" role="status">
       <span>{{ error() }}</span>
-      <button type="button" (click)="retryMore() ? loadMore() : reload(true)">
-        {{ lang.t('पुनः प्रयास', 'Retry') }}
-      </button>
+      <button type="button" (click)="retryMore() ? loadMore() : reload(true)">{{ lang.t('पुनः प्रयास', 'Retry') }}</button>
     </div>
   }
 
   @if (loading()) {
-    <section class="story-grid" [attr.aria-label]="lang.t('खबरें लोड हो रही हैं', 'Loading news')">
-      @for (card of skeletonCards; track card) {
-        <div class="story-card skeleton-card" aria-hidden="true">
-          <div class="skeleton-image"></div>
-          <div class="skeleton-copy">
-            <span class="skeleton-line short"></span>
-            <span class="skeleton-line"></span>
-            <span class="skeleton-line"></span>
-            <span class="skeleton-line medium"></span>
-          </div>
-        </div>
-      }
-    </section>
+    <article class="story-card skeleton-card" aria-hidden="true">
+      <div class="skeleton-image"></div>
+      <div class="skeleton-copy">
+        <span class="skeleton-line short"></span>
+        <span class="skeleton-line"></span>
+        <span class="skeleton-line"></span>
+        <span class="skeleton-line medium"></span>
+      </div>
+    </article>
   } @else if (displayArticles().length > 0) {
     <section class="feed-results" aria-live="polite">
-      <div class="results-heading">
-        <p>
-          <strong>{{ displayArticles().length }}</strong>
-          {{ lang.t('खबरें उपलब्ध', 'stories available') }}
-        </p>
-        @if (refreshing()) {
-          <span class="refreshing-note">{{ lang.t('ताज़ा खबरें खोज रहे हैं…', 'Checking for updates…') }}</span>
-        }
-      </div>
-
-      @if (currentArticle(); as article) {
-        <section class="story-carousel" [attr.aria-label]="lang.t('खबरें स्वाइप करें', 'Browse stories')">
-          <div class="carousel-stage" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
-            <article class="story-card" aria-live="polite">
-              @if (article.imageUrl) {
-                <a
-                  class="story-image-link"
-                  [href]="article.sourceUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  [attr.aria-label]="lang.t('पूरी खबर पढ़ें: ', 'Read full story: ') + article.headline"
-                >
-                    <img [src]="article.imageUrl" [alt]="article.headline" loading="eager" decoding="async" />
+      @switch (templates.activeLayout()) {
+        @case ('magazine') {
+          @if (leadStory(); as lead) {
+            <article class="story-card animate-fade-up" [attr.data-template]="cardTemplate(lead)">
+              @if (lead.imageUrl) {
+                <a class="story-image-link" [href]="lead.sourceUrl" target="_blank" rel="noopener noreferrer">
+                  <img [src]="lead.imageUrl" [alt]="lead.headline" loading="eager" decoding="async" />
                 </a>
-                } @else {
-                  <div
-                    class="story-image-placeholder"
-                    role="img"
-                    [attr.aria-label]="lang.t('समाचार चित्र: ', 'News illustration: ') + label(article.category)"
-                  >
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                      <path d="M4 21h15a3 3 0 0 0 3-3V7h-4M4 21a2 2 0 0 1-2-2V3h16v15a3 3 0 0 0 3 3M5 8h10M5 12h10M5 16h6"/>
-                    </svg>
-                    <span class="placeholder-category">{{ label(article.category) }}</span>
-                  </div>
               }
               <div class="story-content">
                 <div class="story-meta">
-                  @if (article.imageUrl) { <span class="story-category">{{ label(article.category) }}</span> }
-                  <time [attr.datetime]="article.publishedAt">
-                    {{ article.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
-                  </time>
+                  <span class="tone-pill" [attr.data-tone]="toneKey(lead)">{{ toneBadge(lead) }}</span>
+                  <span class="story-category">{{ label(lead.category) }}</span>
+                  <time [attr.datetime]="lead.publishedAt">{{ lead.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}</time>
                 </div>
-                <h2>
-                  <a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
-                    {{ article.headline }}
-                  </a>
-                </h2>
-                @if (article.summary) {
-                  <p class="story-summary">{{ article.summary }}</p>
-                }
+                <h2><a [href]="lead.sourceUrl" target="_blank" rel="noopener noreferrer">{{ lead.headline }}</a></h2>
+                @if (lead.summary) { <p class="story-summary">{{ lead.summary }}</p> }
                 <div class="story-footer">
-                  <span class="story-source">{{ article.source }}</span>
+                  <span class="story-source">{{ lead.source }}</span>
                   <div class="story-actions">
-                    <button
-                      type="button"
-                      [attr.aria-pressed]="reader.activeArticleId() === article.id"
-                      [attr.aria-label]="reader.activeArticleId() === article.id ? lang.t('पढ़ना बंद करें', 'Stop reading') : lang.t('खबर सुनें', 'Listen to story')"
-                      (click)="toggleReader(article)"
-                    >
-                      {{ reader.activeArticleId() === article.id ? '■' : '▶' }}
-                    </button>
-                    <button
-                      type="button"
-                      [attr.aria-pressed]="bookmarks.has(article.id)"
-                      [attr.aria-label]="bookmarks.has(article.id) ? lang.t('सहेजा गया', 'Saved') : lang.t('खबर सहेजें', 'Save story')"
-                      (click)="bookmarks.toggle(article)"
-                    >
-                      {{ bookmarks.has(article.id) ? '★' : '☆' }}
-                    </button>
-                    <button
-                      type="button"
-                      [attr.aria-label]="lang.t('खबर साझा करें', 'Share story')"
-                      (click)="share(article)"
-                    >
-                      ↗
-                    </button>
+                    <button type="button" class="ai-btn" (click)="openInsight(lead)">✦ {{ lang.t('सार', 'TL;DR') }}</button>
+                    <button type="button" [attr.aria-pressed]="reader.activeArticleId() === lead.id" (click)="toggleReader(lead)">{{ reader.activeArticleId() === lead.id ? '■' : '▶' }}</button>
+                    <button type="button" [attr.aria-pressed]="bookmarks.has(lead.id)" (click)="bookmarks.toggle(lead)">{{ bookmarks.has(lead.id) ? '★' : '☆' }}</button>
+                    <button type="button" (click)="share(lead)">↗</button>
                   </div>
                 </div>
-                @if (readerError()) {
-                  <p class="refreshing-note" role="status">{{ readerError() }}</p>
-                }
               </div>
             </article>
-          </div>
-
-          <div class="carousel-controls">
-            <button
-              class="refresh-button carousel-button"
-              type="button"
-              [disabled]="currentIndex() === 0"
-              [attr.aria-label]="lang.t('पिछली खबर', 'Previous story')"
-              (click)="previousArticle()"
-            >
-              <span aria-hidden="true">←</span>
-              {{ lang.t('पिछली', 'Previous') }}
-            </button>
-            <span class="carousel-position" aria-live="polite">
-              {{ currentIndex() + 1 }} / {{ displayArticles().length }}
-            </span>
-            <button
-              class="refresh-button carousel-button"
-              type="button"
-              [disabled]="loadingMore() || (currentIndex() === displayArticles().length - 1 && (topNews() || !hasMore()))"
-              [attr.aria-label]="lang.t('अगली खबर', 'Next story')"
-              (click)="nextArticle()"
-            >
-              {{ lang.t('अगली', 'Next') }}
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-          @if (loadingMore()) {
-            <p class="refreshing-note" role="status">
-              {{ lang.t('और खबरें ला रहे हैं…', 'Loading more stories…') }}
-            </p>
           }
-          <p class="swipe-hint">{{ lang.t('अगली या पिछली खबर के लिए स्वाइप करें', 'Swipe to see the next or previous story') }}</p>
-        </section>
+          <div class="magazine-grid">
+            @for (article of gridStories(); track article.id) {
+              <article class="story-card compact-card" [attr.data-template]="cardTemplate(article)">
+                @if (article.imageUrl) {
+                  <a class="story-image-link mini-image" [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
+                    <img [src]="article.imageUrl" [alt]="article.headline" loading="lazy" decoding="async" />
+                  </a>
+                }
+                <div class="story-content">
+                  <div class="story-meta">
+                    <span class="story-category">{{ label(article.category) }}</span>
+                    <time [attr.datetime]="article.publishedAt">{{ article.publishedAt | date: 'dd MMM':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}</time>
+                  </div>
+                  <h3><a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">{{ article.headline }}</a></h3>
+                  <div class="story-footer">
+                    <span class="story-source">{{ article.source }}</span>
+                    <div class="story-actions">
+                      <button type="button" class="ai-btn" (click)="openInsight(article)">✦</button>
+                      <button type="button" [attr.aria-pressed]="bookmarks.has(article.id)" (click)="bookmarks.toggle(article)">{{ bookmarks.has(article.id) ? '★' : '☆' }}</button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+          @if (!topNews() && hasMore()) {
+            <div class="load-more-row">
+              <button class="ui-button ui-button-secondary" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+                {{ loadingMore() ? lang.t('लोड हो रहा है…', 'Loading…') : lang.t('और खबरें देखें', 'Load more') }}
+              </button>
+            </div>
+          }
+        }
+
+        @case ('compact') {
+          <div class="compact-wire">
+            @for (article of displayArticles().slice(0, 40); track article.id) {
+              <article class="wire-row" [attr.data-template]="cardTemplate(article)">
+                <div class="wire-main">
+                  <div class="story-meta">
+                    <span class="story-category">{{ label(article.category) }}</span>
+                    <time [attr.datetime]="article.publishedAt">{{ article.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}</time>
+                  </div>
+                  <h3><a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">{{ article.headline }}</a></h3>
+                  <small class="story-source">{{ article.source }}</small>
+                </div>
+                <div class="story-actions">
+                  <button type="button" class="ai-btn" (click)="openInsight(article)">✦</button>
+                  <button type="button" [attr.aria-pressed]="bookmarks.has(article.id)" (click)="bookmarks.toggle(article)">{{ bookmarks.has(article.id) ? '★' : '☆' }}</button>
+                </div>
+              </article>
+            }
+          </div>
+        }
+
+        @default {
+          @if (currentArticle(); as article) {
+            <section class="story-carousel" [attr.aria-label]="lang.t('खबरें स्वाइप करें', 'Browse stories')">
+              <div class="carousel-stage" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+                <article class="story-card hero-swipe animate-fade-up" [attr.data-template]="cardTemplate(article)" aria-live="polite">
+                  @if (article.imageUrl) {
+                    <a class="story-image-link" [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="lang.t('पूरी खबर पढ़ें: ', 'Read full story: ') + article.headline">
+                      <img [src]="article.imageUrl" [alt]="article.headline" loading="eager" decoding="async" />
+                    </a>
+                  } @else {
+                    <div class="story-image-placeholder">
+                      <span>{{ label(article.category) }}</span>
+                    </div>
+                  }
+                  <div class="story-content">
+                    <div class="story-meta">
+                      <span class="tone-pill" [attr.data-tone]="toneKey(article)">{{ toneBadge(article) }}</span>
+                      @if (article.geoLabel) {
+                        <span class="story-category">{{ article.geoLabel }}</span>
+                      } @else {
+                        <span class="story-category">{{ label(article.category) }}</span>
+                      }
+                      <time [attr.datetime]="article.publishedAt">{{ article.publishedAt | date: 'dd MMM, HH:mm':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}</time>
+                    </div>
+                    <h2><a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">{{ article.headline }}</a></h2>
+                    @if (article.summary) {
+                      <p class="story-summary">{{ article.summary }}</p>
+                    }
+                    <div class="story-footer">
+                      <span class="story-source">{{ article.source }}</span>
+                      <div class="story-actions">
+                        <button type="button" class="ai-btn" [attr.aria-label]="lang.t('AI सार देखें', 'AI summary')" (click)="openInsight(article)">✦ {{ lang.t('सार', 'TL;DR') }}</button>
+                        <button type="button" [attr.aria-pressed]="reader.activeArticleId() === article.id" [attr.aria-label]="reader.activeArticleId() === article.id ? lang.t('रोकें', 'Stop') : lang.t('सुनें', 'Listen')" (click)="toggleReader(article)">{{ reader.activeArticleId() === article.id ? '■' : '▶' }}</button>
+                        <button type="button" [attr.aria-pressed]="bookmarks.has(article.id)" [attr.aria-label]="bookmarks.has(article.id) ? lang.t('सहेजा गया', 'Saved') : lang.t('सहेजें', 'Save')" (click)="bookmarks.toggle(article)">{{ bookmarks.has(article.id) ? '★' : '☆' }}</button>
+                        <button type="button" [attr.aria-label]="lang.t('साझा करें', 'Share')" (click)="share(article)">↗</button>
+                      </div>
+                    </div>
+                    @if (readerError()) {
+                      <p class="refreshing-note" role="status">{{ readerError() }}</p>
+                    }
+                  </div>
+                </article>
+              </div>
+
+              <div class="carousel-controls">
+                <button class="pager-btn" type="button" [disabled]="currentIndex() === 0" [attr.aria-label]="lang.t('पिछली खबर', 'Previous story')" (click)="previousArticle()">← {{ lang.t('पिछली', 'Prev') }}</button>
+                <span class="carousel-position" aria-live="polite">{{ currentIndex() + 1 }} / {{ displayArticles().length }}</span>
+                <button class="pager-btn pager-next" type="button" [disabled]="loadingMore() || (currentIndex() === displayArticles().length - 1 && (topNews() || !hasMore()))" [attr.aria-label]="lang.t('अगली खबर', 'Next story')" (click)="nextArticle()">{{ lang.t('अगली', 'Next') }} →</button>
+              </div>
+              <p class="swipe-hint">{{ lang.t('← स्वाइप करें →', '← Swipe for more →') }}</p>
+            </section>
+          }
+        }
       }
     </section>
-    @if (!topNews()) { <app-trending [articles]="articles()" /> }
+    @if (!topNews()) {
+      <app-trending [articles]="articles()" />
+    }
   } @else {
     <section class="empty-state">
-      <span class="empty-icon" aria-hidden="true">📰</span>
-      <h2>{{ lang.t('अभी कोई खबर नहीं मिली', 'No stories found') }}</h2>
-      <p>{{ lang.t('इस विषय के लिए नई खबरें उपलब्ध होते ही यहां दिखेंगी।', 'New stories for this topic will appear here when available.') }}</p>
-      <button class="refresh-button" type="button" (click)="reload(true)">
-        {{ lang.t('फिर से जांचें', 'Check again') }}
-      </button>
+      <h2>
+        {{ activeCategory() === 'स्थानीय समाचार' && location.area()
+          ? lang.t(location.area()!.district + ' के लिए अभी कोई ताज़ा खबर नहीं मिली', 'No recent local stories for ' + location.area()!.district + ' yet')
+          : lang.t('अभी कोई खबर नहीं मिली', 'No stories found') }}
+      </h2>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+        @if (activeCategory() === 'स्थानीय समाचार') {
+          <button class="ui-button ui-button-secondary" type="button" (click)="selectCategory('उत्तर प्रदेश')">{{ lang.t('राज्य की खबरें देखें', 'See State news') }}</button>
+          <button class="ui-button ui-button-secondary" type="button" (click)="selectCategory('राष्ट्रीय')">{{ lang.t('भारत की खबरें', 'India news') }}</button>
+        }
+        <button class="ui-button ui-button-primary" type="button" (click)="reload(true)">{{ lang.t('फिर से जांचें', 'Check again') }}</button>
+      </div>
     </section>
+  }
+
+  <!-- Briefing Modal Sheet -->
+  @if (briefingSheetOpen() && briefing(); as digest) {
+    <div class="ng-insight-backdrop" (click)="briefingSheetOpen.set(false)">
+      <section class="ng-insight-sheet animate-fade-up" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="insight-header">
+          <div>
+            <span class="briefing-badge">{{ ai.engineLabel(lang.language()) }}</span>
+            <h3>{{ digest.greeting }}</h3>
+          </div>
+          <button type="button" class="close-topics" (click)="briefingSheetOpen.set(false)" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
+        </header>
+        <p class="insight-tldr">{{ digest.overview }}</p>
+        <h4>{{ lang.t('प्रमुख सुर्खियां', 'Top highlights') }}</h4>
+        <div class="related-list">
+          @for (item of digest.highlights; track item.article.id) {
+            <button type="button" class="highlight-item" (click)="briefingSheetOpen.set(false); openInsight(item.article)">
+              <span class="tone-pill" [attr.data-tone]="item.tone">{{ item.tag }}</span>
+              <span>{{ item.article.headline }}</span>
+            </button>
+          }
+        </div>
+        <h4>{{ lang.t('विषय वितरण', 'Coverage mix') }}</h4>
+        <div class="topic-mix">
+          @for (mix of digest.topicMix; track mix.topic) {
+            <div>
+              <div class="mix-label"><span>{{ label(mix.topic) }}</span><strong>{{ mix.percent }}%</strong></div>
+              <div class="mix-bar"><span [style.width.%]="mix.percent"></span></div>
+            </div>
+          }
+        </div>
+        <div class="insight-actions">
+          <button type="button" class="ui-button ui-button-primary" (click)="listenToBriefing()">
+            {{ speakingBriefing() ? '■ ' + lang.t('रोकें', 'Stop Briefing') : '▶ ' + lang.t('पूरी ब्रीफ़िंग सुनें', 'Listen to Briefing') }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <!-- Settings & Layout Sheet (Gear icon menu) -->
+  @if (settingsOpen()) {
+    <div class="ng-insight-backdrop" (click)="settingsOpen.set(false)">
+      <section class="ng-insight-sheet animate-fade-up" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="insight-header">
+          <div>
+            <h3>{{ lang.t('फ़ीड सेटिंग्स', 'Feed settings') }}</h3>
+          </div>
+          <button type="button" class="close-topics" (click)="settingsOpen.set(false)" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
+        </header>
+        <div class="settings-status">
+          <span>
+            <i class="status-dot" [class.is-loading]="!isOnline()"></i>
+            {{ isOnline() ? lang.t('ऑनलाइन', 'Online') : lang.t('ऑफ़लाइन', 'Offline') }}
+            @if (lastUpdated(); as updatedAt) {
+              · {{ lang.t('अपडेट', 'Updated') }} {{ updatedAt | date: 'shortTime':'+0530':(lang.language() === 'hi' ? 'hi-IN' : 'en-IN') }}
+            }
+          </span>
+          <button type="button" class="mini-btn" (click)="reload(true); settingsOpen.set(false)">↻ {{ lang.t('ताज़ा', 'Refresh') }}</button>
+        </div>
+
+        <h4>{{ lang.t('लेआउट टेम्प्लेट', 'Layout template') }}</h4>
+        <div class="layout-choices">
+          @for (tpl of templates.feedTemplates(); track tpl.id) {
+            <button type="button" [class.active]="templates.activeLayout() === tpl.id" (click)="setLayout(tpl.id)">
+              <strong>{{ lang.t(tpl.labelHi, tpl.labelEn) }}</strong>
+              <small>{{ lang.t(tpl.badgeHi, tpl.badgeEn) }}</small>
+            </button>
+          }
+        </div>
+
+        <h4>{{ lang.t('त्वरित विकल्प', 'Quick controls') }}</h4>
+        <div class="settings-list">
+          <button type="button" (click)="toggleReaderSettings()">
+            <span>♫ {{ lang.t('आवाज़ सेटिंग्स (Voice)', 'Voice & TTS settings') }}</span>
+            <span>→</span>
+          </button>
+          <button type="button" (click)="openTopicsFromSettings()">
+            <span>★ {{ lang.t('पसंदीदा विषय चुनें', 'Prioritize topics') }}</span>
+            <span>→</span>
+          </button>
+          <button type="button" (click)="theme.toggle()">
+            <span>{{ theme.resolved() === 'dark' ? '☀ ' + lang.t('लाइट थीम पर बदलें', 'Switch to Light theme') : '☾ ' + lang.t('डार्क थीम पर बदलें', 'Switch to Dark theme') }}</span>
+            <span>{{ theme.resolved() === 'dark' ? lang.t('डार्क', 'Dark') : lang.t('लाइट', 'Light') }}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <!-- Article AI Insight Sheet -->
+  @if (insightArticle(); as target) {
+    <div class="ng-insight-backdrop" (click)="closeInsight()">
+      <section class="ng-insight-sheet animate-fade-up" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="insight-header">
+          <div>
+            <span class="briefing-badge">✦ {{ ai.engineLabel(lang.language()) }}</span>
+            <h3>{{ lang.t('स्मार्ट सार', 'Quick Summary') }}</h3>
+          </div>
+          <button type="button" class="close-topics" (click)="closeInsight()" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
+        </header>
+        @if (insightLoading()) {
+          <div class="insight-loading">
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line medium"></span>
+            <span class="skeleton-line short"></span>
+          </div>
+        } @else if (activeInsight(); as insight) {
+          <div class="insight-meta">
+            <span class="tone-pill" [attr.data-tone]="insight.tone">{{ insight.toneLabel }}</span>
+            <span>{{ insight.readTimeMinutes }} {{ lang.t('मिनट', 'min') }}</span>
+            <span>· {{ target.source }}</span>
+          </div>
+          <p class="insight-tldr">{{ insight.tldr }}</p>
+          <h4>{{ lang.t('मुख्य बिंदु', 'Key points') }}</h4>
+          <ul class="takeaways">
+            @for (point of insight.takeaways; track point) {
+              <li>{{ point }}</li>
+            }
+          </ul>
+          @if (insight.tags.length > 0) {
+            <div class="tag-row">
+              @for (tag of insight.tags; track tag) {
+                <button type="button" class="tag-chip" (click)="searchTag(tag)">#{{ tag }}</button>
+              }
+            </div>
+          }
+          @if (relatedArticles().length > 0) {
+            <h4>{{ lang.t('संबंधित खबरें', 'Related stories') }}</h4>
+            <div class="related-list">
+              @for (rel of relatedArticles(); track rel.id) {
+                <a [href]="rel.sourceUrl" target="_blank" rel="noopener noreferrer">
+                  <strong>{{ rel.headline }}</strong>
+                  <small>{{ rel.source }}</small>
+                </a>
+              }
+            </div>
+          }
+          <div class="insight-actions">
+            <button type="button" class="ui-button ui-button-secondary" (click)="toggleReader(target)">
+              {{ reader.activeArticleId() === target.id ? '■ ' + lang.t('रोकें', 'Stop') : '▶ ' + lang.t('सुनें', 'Listen') }}
+            </button>
+            <button type="button" class="ui-button ui-button-primary" (click)="openSource(target)">
+              {{ lang.t('पूरी खबर ↗', 'Read full ↗') }}
+            </button>
+          </div>
+        }
+      </section>
+    </div>
   }
 </main>

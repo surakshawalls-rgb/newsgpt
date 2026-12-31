@@ -8,9 +8,11 @@ import {
   map,
   retry,
   throwError,
-  timer,
   timeout,
+  timer,
 } from 'rxjs';
+import { appConfig } from '../config/app.config';
+import type { GeoArea } from '../data/geo-areas';
 import {
   NEWS_CATEGORIES,
   NEWS_CATEGORY_LABELS_EN,
@@ -18,23 +20,32 @@ import {
   NewsArticle,
   NewsCategory,
 } from '../models/news.models';
-import { appConfig } from '../config/app.config';
+import { FeedScope, GeoRegistryService } from './geo-registry.service';
 import { Language, LanguageService } from './language.service';
 import type { LocalNewsArea } from './location.service';
+import { NewsDbService } from './news-db.service';
 
 export const TOPIC_KEYS = NEWS_TOPIC_KEYS;
 export const TOPIC_EN = NEWS_CATEGORY_LABELS_EN;
 
 const FEED_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const NEWS_PAGE_SIZE = 100;
+export const SCOPED_FEED_PAGE_SIZE = 20;
 
-// The APK has no server of its own, so it needs the website's full address.
-const NEWS_API_URL = `${Capacitor.isNativePlatform() ? appConfig.webAppUrl : ''}/api/news`;
+// The APK calls the configured deployed HTTPS origin; web uses same-origin /api/news.
+const NEWS_API_URL = `${Capacitor.isNativePlatform() && appConfig.isNativeApiConfigured ? appConfig.webAppUrl : ''}/api/news`;
 
 export interface NewsPage {
   articles: NewsArticle[];
   hasMore: boolean;
   nextOffset: number;
+}
+
+export interface RankedFeedOptions {
+  scope: FeedScope;
+  area: GeoArea | null;
+  preferredTopics?: readonly string[];
+  sort?: 'ranked' | 'latest';
 }
 
 interface NewsRow {
@@ -93,6 +104,8 @@ const PROVIDER_FALLBACK_QUERIES: Record<NewsCategory, Record<Language, string>> 
 export class NewsService {
   private readonly http = inject(HttpClient);
   private readonly language = inject(LanguageService);
+  private readonly db = inject(NewsDbService);
+  private readonly geo = inject(GeoRegistryService);
   private readonly headers = new HttpHeaders({ apikey: appConfig.supabasePublishableKey });
   private databaseSchemaMissingUntil = 0;
 
@@ -152,10 +165,12 @@ export class NewsService {
             if (sourceUrl.protocol !== 'http:' && sourceUrl.protocol !== 'https:') return [];
 
             const topicIndex = TOPIC_KEYS.findIndex((key) => key === row.feed_topic);
+            const cleanSummary = (row.summary ?? '').trim();
             return [{
               id: row.id,
               headline: row.headline,
-              summary: row.summary ?? '',
+              summary: cleanSummary,
+              summaryKind: cleanSummary.length > 0 ? ('source_excerpt' as const) : ('headline_only' as const),
               category: NEWS_CATEGORIES[topicIndex] ?? 'सभी',
               location: '',
               source: row.feed_source || sourceUrl.hostname,
@@ -203,11 +218,18 @@ export class NewsService {
       );
   }
 
+  /**
+   * Maps provider articles with STRICT evidence-based location verification.
+   * Never blindly labels an unrelated story as belonging to the requested district!
+   */
   private mapProviderArticles(
     articles: ProviderArticle[],
     category: NewsCategory,
     localArea?: string,
   ): NewsArticle[] {
+    const lang = this.language.language();
+    const targetGeo = localArea ? this.geo.resolveLegacy(localArea) : null;
+
     return articles.flatMap((article) => {
       if (typeof article.title !== 'string' || typeof article.url !== 'string') return [];
 
@@ -222,19 +244,119 @@ export class NewsService {
       const timestamp = this.parseProviderDate(article.seendate);
       if (!timestamp) return [];
 
+      const evidence =
+        category === 'स्थानीय समाचार' && targetGeo
+          ? this.geo.evaluateArticleGeo(article.title, '', undefined, targetGeo)
+          : null;
+
+      const truthfulLocation =
+        category === 'स्थानीय समाचार'
+          ? evidence?.evidenceType === 'alias_match' && evidence.matchedArea?.id === targetGeo?.id
+            ? localArea ?? this.geo.displayName(targetGeo, lang)
+            : evidence?.matchedArea
+              ? this.geo.displayName(evidence.matchedArea, lang)
+              : ''
+          : '';
+
       return [{
         id: sourceUrl.toString(),
         headline: article.title,
         summary: '',
+        summaryKind: 'headline_only' as const,
         category,
-        location: category === 'स्थानीय समाचार' ? localArea ?? 'भदोही' : '',
+        location: truthfulLocation,
+        areaId: evidence?.matchedArea?.id ?? null,
+        geoScope: evidence?.scope,
+        geoEvidence: evidence?.evidenceType,
+        geoLabel: evidence ? (lang === 'hi' ? evidence.labelHi : evidence.labelEn) : undefined,
         source: article.domain || sourceUrl.hostname,
         sourceUrl: sourceUrl.toString(),
         imageUrl: this.safeImageUrl(article.socialimage ?? null),
         publishedAt: timestamp,
-        language: this.language.language(),
+        language: lang,
       }];
     });
+  }
+
+  /**
+   * Annotates and deterministically filters/ranks stories for a canonical scope
+   * (`local`, `nearby`, `state`, `india`, `world`). Never pads strict `local` with unrelated items!
+   */
+  rankAndFilterByScope(articles: NewsArticle[], options: RankedFeedOptions): NewsArticle[] {
+    const lang = this.language.language();
+    const preferred = new Set(options.preferredTopics ?? []);
+    const now = Date.now();
+
+    const annotated = articles.map((article) => {
+      const evidence = this.geo.evaluateArticleGeo(
+        article.headline,
+        article.summary,
+        article.location,
+        options.area,
+      );
+      return {
+        ...article,
+        areaId: evidence.matchedArea?.id ?? article.areaId ?? null,
+        geoScope: evidence.scope,
+        geoEvidence: evidence.evidenceType,
+        geoLabel: lang === 'hi' ? evidence.labelHi : evidence.labelEn,
+      };
+    });
+
+    const filtered = options.area
+      ? annotated.filter((article) => {
+          switch (options.scope) {
+            case 'local':
+              return article.geoScope === 'local';
+            case 'nearby':
+              return article.geoScope === 'nearby';
+            case 'state':
+              return (
+                article.geoScope === 'local' ||
+                article.geoScope === 'nearby' ||
+                article.geoScope === 'state'
+              );
+            case 'world':
+              return article.category === 'अंतरराष्ट्रीय';
+            default:
+              return true;
+          }
+        })
+      : annotated;
+
+    if (options.sort === 'latest') {
+      return [...filtered].sort(
+        (a, b) =>
+          (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0) ||
+          a.id.localeCompare(b.id),
+      );
+    }
+
+    const scoreArticle = (article: NewsArticle): number => {
+      const ageHours = Math.max(0, (now - (Date.parse(article.publishedAt) || 0)) / 3_600_000);
+      const freshness = Math.max(0, 48 - ageHours) * 0.5;
+      const scopeBoost =
+        article.geoScope === 'local'
+          ? 40
+          : article.geoScope === 'nearby'
+            ? 22
+            : article.geoScope === 'state'
+              ? 12
+              : 0;
+      const evidenceBoost = article.geoEvidence === 'editorial' ? 15 : article.geoEvidence === 'alias_match' ? 8 : 0;
+      const breakingBoost = article.breaking ? 30 : 0;
+      const topicIdx = NEWS_CATEGORIES.indexOf(article.category as NewsCategory);
+      const topicKey = topicIdx >= 0 ? TOPIC_KEYS[topicIdx] : '';
+      const prefBoost = topicKey && preferred.has(topicKey) ? 6 : 0;
+      return breakingBoost + scopeBoost + evidenceBoost + freshness + prefBoost;
+    };
+
+    return [...filtered].sort(
+      (a, b) =>
+        scoreArticle(b) - scoreArticle(a) ||
+        (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0) ||
+        a.id.localeCompare(b.id),
+    );
   }
 
   private parseProviderDate(value?: string): string | undefined {
@@ -276,7 +398,6 @@ export class NewsService {
   }
 
   private localAreaQuery(area: LocalNewsArea): string {
-    // Map data often names an area "Chennai District", but news says just "Chennai".
     const cleaned = area.district.replace(/["\\]/g, ' ').trim();
     const district = cleaned.replace(/\s+(district|जिला|जनपद)$/i, '').trim() || cleaned;
     const state = area.state.replace(/["\\]/g, ' ').trim();
@@ -328,7 +449,7 @@ export class NewsService {
   cacheKey(category: NewsCategory, localArea?: LocalNewsArea | null): string {
     const areaKey =
       category === 'स्थानीय समाचार' && localArea
-        ? `:${encodeURIComponent(`${localArea.district}|${localArea.state}`)}`
+        ? `:${encodeURIComponent(localArea.areaId ?? `${localArea.district}|${localArea.state}`)}`
         : '';
     return `newsgpt-feed-v4:${this.language.language()}:${category}${areaKey}`;
   }
@@ -379,14 +500,36 @@ export class NewsService {
     articles: NewsArticle[],
     localArea?: LocalNewsArea | null,
   ): void {
+    const key = this.cacheKey(category, localArea);
     try {
-      localStorage.setItem(
-        this.cacheKey(category, localArea),
-        JSON.stringify({ savedAt: Date.now(), articles }),
-      );
+      localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), articles }));
     } catch {
-      // The live feed continues to work when local storage is unavailable or full.
+      // Live feed continues working if local storage is unavailable or full.
     }
+    void this.db.saveFeed(key, category, this.language.language(), articles);
+  }
+
+  async cachedAsync(
+    category: NewsCategory,
+    localArea?: LocalNewsArea | null,
+  ): Promise<{ articles: NewsArticle[]; savedAt: Date | null }> {
+    const key = this.cacheKey(category, localArea);
+    const idbFeed = await this.db.getFeed(key, FEED_CACHE_MAX_AGE_MS);
+    if (idbFeed && idbFeed.articles.length > 0) {
+      return {
+        articles: idbFeed.articles.filter((article) => this.isNewsArticle(article)),
+        savedAt: new Date(idbFeed.savedAt),
+      };
+    }
+    const local = this.readCachedFeed(category, localArea);
+    return {
+      articles: local?.articles ?? [],
+      savedAt: local ? new Date(local.savedAt) : null,
+    };
+  }
+
+  async searchOffline(query: string, category?: string): Promise<NewsArticle[]> {
+    return this.db.searchOffline(query, this.language.language(), category);
   }
 
   private safeImageUrl(value: string | null): string | undefined {

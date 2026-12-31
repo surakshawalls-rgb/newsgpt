@@ -167,22 +167,25 @@ describe('HomeComponent carousel', () => {
     expect(component.hasMore()).toBe(false);
   });
 
-  it('shuffles each loaded page before showing it', () => {
+  it('ranks breaking and newer stories deterministically instead of random shuffling', () => {
     const component = fixture.componentInstance;
     responsePage = {
-      articles: [article('first'), article('second'), article('third')],
+      articles: [
+        { ...article('older'), publishedAt: '2026-12-08T00:00:00.000Z' },
+        { ...article('newer'), publishedAt: '2026-12-10T00:00:00.000Z' },
+        { ...article('urgent'), publishedAt: '2026-12-07T00:00:00.000Z', breaking: true },
+      ],
       hasMore: false,
       nextOffset: 3,
     };
     component.isOnline.set(true);
-    vi.spyOn(Math, 'random').mockReturnValue(0);
 
     component.reload(true);
 
     expect(component.articles().map((story) => story.id)).toEqual([
-      'second',
-      'third',
-      'first',
+      'urgent',
+      'newer',
+      'older',
     ]);
   });
 

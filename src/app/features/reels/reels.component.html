@@ -5,12 +5,31 @@
       @if (article.imageUrl) {
         <img [src]="article.imageUrl" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
       }
+      <div class="progress" aria-hidden="true">
+        <span [style.width.%]="articles().length ? (($index + 1) / articles().length) * 100 : 0"></span>
+      </div>
       <header>
         <strong><i></i>{{ lang.t('रील्स', 'Reels') }}</strong>
         <small>{{ $index + 1 }} / {{ articles().length }}</small>
       </header>
       @if ($first && newCount()) {
         <span class="updates">{{ newCount() }} {{ lang.t('नई खबरें', 'new stories') }}</span>
+      }
+      @if (insightOpen() && activeInsight()?.articleId === article.id; as _) {
+        @if (activeInsight(); as insight) {
+          <div class="reel-ai-card animate-fade-up" role="region" aria-label="AI Summary">
+            <div class="ai-head">
+              <span>✦ {{ insight.toneLabel }} · {{ insight.readTimeMinutes }}m</span>
+              <button type="button" (click)="insightOpen.set(false)" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
+            </div>
+            <p>{{ insight.tldr }}</p>
+            <ul>
+              @for (point of insight.takeaways; track point) {
+                <li>{{ point }}</li>
+              }
+            </ul>
+          </div>
+        }
       }
       <div class="copy">
         <span class="category">{{ label(article.category) }}</span>
@@ -30,6 +49,12 @@
         </a>
       </div>
       <div class="actions">
+        <button (click)="toggleInsight(article)" class="ai-btn"
+          [attr.aria-pressed]="insightOpen() && activeInsight()?.articleId === article.id"
+          [attr.aria-label]="lang.t('AI सार', 'AI Summary')">
+          <span class="ai-glyph">✦</span>
+          AI
+        </button>
         <button (click)="listen(article)" [attr.aria-pressed]="autoListen()"
           [attr.aria-label]="lang.t('हर रील अपने आप सुनें', 'Automatically read each reel')">
           <svg viewBox="0 0 24 24">

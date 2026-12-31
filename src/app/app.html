@@ -1,120 +1,194 @@
 @if (isAdminRoute()) {
   <router-outlet />
 } @else if (lang.ready() && !lang.selected()) {
-  <section class="language-screen">
-    <h1>NewsGPT</h1>
-    <p>अपनी भाषा चुनें / Choose your language</p>
-    <button class="ui-button ui-button-primary" (click)="chooseLanguage('hi')">हिन्दी</button>
-    <button class="ui-button ui-button-primary" (click)="chooseLanguage('en')">English</button>
-  </section>
+  <div class="onboarding-backdrop">
+    <section class="language-screen animate-fade-up">
+      <div class="logo-orb" aria-hidden="true"><span>N</span></div>
+      <h1>NewsGPT</h1>
+      <p class="onboarding-sub">अपनी भाषा चुनें · Choose your language</p>
+      <div class="lang-choices">
+        <button class="lang-card" type="button" (click)="chooseLanguage('hi')">
+          <span class="lang-script">हि</span>
+          <span class="lang-text">
+            <strong>हिन्दी</strong>
+            <small>ताज़ा खबरें और स्मार्ट संक्षेप</small>
+          </span>
+          <span class="lang-arrow" aria-hidden="true">→</span>
+        </button>
+        <button class="lang-card" type="button" (click)="chooseLanguage('en')">
+          <span class="lang-script">En</span>
+          <span class="lang-text">
+            <strong>English</strong>
+            <small>Smart news &amp; daily briefings</small>
+          </span>
+          <span class="lang-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+  </div>
 } @else if (lang.ready() && lang.selected() && location.ready() && location.promptVisible()) {
-  <section class="language-screen location-screen" aria-labelledby="location-title">
-    <p class="eyebrow">{{ lang.t('आपकी निजता आपके नियंत्रण में', 'YOUR CHOICE, YOUR PRIVACY') }}</p>
-    <h1 id="location-title">
-      {{ lang.t('स्थानीय खबरों के लिए स्थान चुनें', 'Choose a location for local news') }}
-    </h1>
-    <p class="location-description">
-      {{
-        lang.t(
-          'अनुमति देने पर हम आपका जिला पहचानकर उसी क्षेत्र की स्थानीय खबरें दिखाएंगे।',
-          'With your permission, we will identify your district and show local news from that area.'
-        )
-      }}
-    </p>
-    <p class="location-disclosure">
-      {{
-        lang.t(
-          'जिला पहचानने के लिए सटीक निर्देशांक OpenStreetMap को भेजे जाएंगे, लेकिन सहेजे नहीं जाएंगे। चुना गया जिला और आपकी अनुमति इस डिवाइस पर सहेजी जाएगी।',
-          'Precise coordinates are sent to OpenStreetMap to identify your district, but are not stored. Your chosen district and consent are saved on this device.'
-        )
-      }}
-    </p>
-    @if (location.area(); as area) {
-      <p class="current-location">
-        {{ lang.t('मौजूदा जिला:', 'Current district:') }} <strong>{{ area.district }}</strong>
-        @if (area.state) {
-          , {{ area.state }}
-        }
-      </p>
-    }
-    @if (location.status() === 'locating') {
-      <p class="location-progress" role="status">
-        {{ lang.t('आपका स्थान पता लगाया जा रहा है…', 'Getting your location…') }}
-      </p>
-    } @else if (location.status() === 'resolving') {
-      <p class="location-progress" role="status">
-        {{ lang.t('आपका जिला खोजा जा रहा है…', 'Looking up your district…') }}
-      </p>
-    }
-    @if (location.error()) {
-      <p class="location-error" role="alert">{{ location.error() }}</p>
-    }
-    @if (location.status() !== 'locating' && location.status() !== 'resolving') {
-      <button class="ui-button ui-button-primary" type="button" (click)="location.requestLocation()">
+  <div class="onboarding-backdrop">
+    <section class="language-screen location-screen animate-fade-up" aria-labelledby="location-title">
+      <p class="eyebrow">{{ lang.t('आपकी निजता आपके नियंत्रण में', 'YOUR CHOICE, YOUR PRIVACY') }}</p>
+      <h1 id="location-title">
+        {{ lang.t('स्थानीय खबरों के लिए स्थान चुनें', 'Choose a location for local news') }}
+      </h1>
+      <p class="location-description">
         {{
-          location.status() === 'error'
-            ? lang.t('फिर से प्रयास करें', 'Try again')
-            : lang.t('मेरा स्थान उपयोग करें', 'Use my location')
+          lang.t(
+            'अपना जिला खोजकर चुनें या अनुमति देकर GPS उपयोग करें। बिना GPS के भी पूरी खबरें पढ़ सकते हैं।',
+            'Search and pick your district manually, or tap Use my location below. No GPS is required to read.'
+          )
         }}
-      </button>
-      @if (location.area()) {
-        <button class="ui-button ui-button-secondary location-secondary" type="button" (click)="location.keepCurrentArea()">
-          {{ lang.t('मौजूदा जिला जारी रखें', 'Keep current district') }}
+      </p>
+      <div class="mb-3">
+        <input
+          type="search"
+          class="ui-input"
+          [ngModel]="areaQuery()"
+          (ngModelChange)="areaQuery.set($event)"
+          [placeholder]="lang.t('जिला या शहर खोजें (उदा: भदोही, Varanasi, Mumbai)…', 'Search district or city (e.g. Bhadohi, Varanasi, Mumbai)…')"
+          [attr.aria-label]="lang.t('जिला खोजें', 'Search district')"
+        />
+      </div>
+      <div class="preset-grid" role="group" [attr.aria-label]="lang.t('राज्य फ़िल्टर', 'Filter by state')">
+        <button type="button" class="preset-chip" [class.bg-red-50]="areaStateFilter() === null" (click)="areaStateFilter.set(null)">
+          {{ lang.t('सभी राज्य', 'All states') }}
         </button>
-      } @else {
-        <button class="ui-button ui-button-secondary location-secondary" type="button" (click)="location.skipLocation()">
-          {{ lang.t('अभी नहीं — भदोही की खबरें दिखाएं', 'Not now — show Bhadohi news') }}
-        </button>
+        @for (st of geoStates.slice(0, 5); track st.id) {
+          <button type="button" class="preset-chip" [class.bg-red-50]="areaStateFilter() === st.id" (click)="areaStateFilter.set(st.id)">
+            {{ lang.language() === 'hi' ? st.nameHi : st.nameEn }}
+          </button>
+        }
+      </div>
+      <div class="preset-grid" role="group" [attr.aria-label]="lang.t('लोकप्रिय जिले चुनें', 'Pick a city or district')">
+        @for (item of filteredAreas(); track item.id) {
+          <button type="button" class="preset-chip" (click)="pickGeoArea(item)">
+            {{ lang.language() === 'hi' ? item.nameHi : item.nameEn }}
+          </button>
+        }
+      </div>
+      <p class="location-disclosure">
+        {{
+          lang.t(
+            'जिला पहचानने के लिए सटीक निर्देशांक OpenStreetMap को भेजे जाएंगे, लेकिन सहेजे नहीं जाएंगे। चुना गया जिला और आपकी अनुमति इस डिवाइस पर सहेजी जाएगी।',
+            'Precise coordinates are sent to OpenStreetMap to identify your district, but are not stored. Your chosen district and consent are saved on this device.'
+          )
+        }}
+      </p>
+      @if (location.area(); as area) {
+        <p class="current-location">
+          {{ lang.t('मौजूदा जिला:', 'Current district:') }} <strong>{{ area.district }}</strong>@if (area.state) {, {{ area.state }}}
+        </p>
       }
-    }
-    <a
-      class="location-attribution"
-      href="https://www.openstreetmap.org/copyright"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {{ lang.t('स्थान खोज: OpenStreetMap contributors', 'Location lookup: OpenStreetMap contributors') }}
-    </a>
-  </section>
+      @if (location.status() === 'locating') {
+        <p class="location-progress" role="status">{{ lang.t('आपका स्थान पता लगाया जा रहा है…', 'Getting your location…') }}</p>
+      } @else if (location.status() === 'resolving') {
+        <p class="location-progress" role="status">{{ lang.t('आपका जिला खोजा जा रहा है…', 'Looking up your district…') }}</p>
+      }
+      @if (location.error()) {
+        <p class="location-error" role="alert">{{ location.error() }}</p>
+      }
+      @if (location.status() !== 'locating' && location.status() !== 'resolving') {
+        <button class="ui-button ui-button-primary w-full mt-2" type="button" (click)="location.requestLocation()">
+          {{ location.status() === 'error' ? lang.t('फिर से प्रयास करें', 'Try again') : lang.t('मेरा स्थान उपयोग करें', 'Use my location') }}
+        </button>
+        @if (location.area()) {
+          <button class="ui-button ui-button-secondary location-secondary w-full mt-2" type="button" (click)="location.keepCurrentArea()">
+            {{ lang.t('मौजूदा जिला जारी रखें', 'Keep current district') }}
+          </button>
+        } @else {
+          <button class="ui-button ui-button-secondary location-secondary w-full mt-2" type="button" (click)="location.skipLocation()">
+            {{ lang.t('अभी नहीं — भदोही की खबरें दिखाएं', 'Not now — show Bhadohi news') }}
+          </button>
+        }
+      }
+      <a class="location-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+        {{ lang.t('स्थान खोज: OpenStreetMap contributors', 'Location lookup: OpenStreetMap contributors') }}
+      </a>
+    </section>
+  </div>
 } @else if (lang.ready() && lang.selected() && location.ready()) {
   <ng-template #brand>
     <a class="brand" routerLink="/">
-      <span class="brand-mark">N</span>{{ lang.t('न्यूज़ जीपीटी', 'NewsGPT') }}
+      <span class="brand-mark">N</span>
+      <span class="brand-name">{{ lang.t('न्यूज़ जीपीटी', 'NewsGPT') }}</span>
     </a>
   </ng-template>
   <ng-template #navigation>
     @for (link of links; track link.path) {
-      <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon"/></svg>
+      <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="link.icon" /></svg>
         <small>{{ lang.t(link.hi, link.en) }}</small>
       </a>
     }
   </ng-template>
   <ng-template #menu>
-    <a class="top-link" routerLink="/" [queryParams]="{topic: 'top'}" routerLinkActive="active"
-       ariaCurrentWhenActive="page" (click)="drawer.close()">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17l7-7 4 4 9-10m-7 0h7v7"/></svg>
+    <a
+      class="top-link"
+      routerLink="/"
+      [queryParams]="{ topic: 'top' }"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="drawer.close()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17l7-7 4 4 9-10m-7 0h7v7" /></svg>
       {{ lang.t('प्रमुख खबरें', 'Top news') }}
     </a>
     <h3>{{ lang.t('समाचार श्रेणियां', 'News topics') }}</h3>
     <nav class="sections">
       @for (section of sections; track section.key) {
-        <a routerLink="/" [queryParams]="{topic: section.key}" routerLinkActive="active"
-           ariaCurrentWhenActive="page" (click)="drawer.close()">{{ lang.t(section.hi, section.en) }}</a>
+        <a
+          routerLink="/"
+          [queryParams]="{ topic: section.key }"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="drawer.close()"
+        >
+          {{ lang.t(section.hi, section.en) }}
+        </a>
       }
     </nav>
     <div class="preferences">
-      <button (click)="drawer.close(); location.openPrompt()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>
+      <div class="pref-row">
+        <span class="ai-dot" [class.on-device]="ai.onDeviceAvailable()"></span>
+        <span class="pref-label">{{ ai.engineLabel(lang.language()) }}</span>
+        <button
+          type="button"
+          class="theme-btn"
+          (click)="theme.toggle()"
+          [attr.aria-label]="theme.resolved() === 'dark' ? lang.t('लाइट मोड', 'Light mode') : lang.t('डार्क मोड', 'Dark mode')"
+        >
+          {{ theme.resolved() === 'dark' ? '☀' : '☾' }} {{ theme.resolved() === 'dark' ? lang.t('लाइट', 'Light') : lang.t('डार्क', 'Dark') }}
+        </button>
+      </div>
+      <button type="button" (click)="drawer.close(); location.openPrompt()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0" />
+        </svg>
         {{ location.area()?.district ?? lang.t('जिला चुनें', 'Choose district') }}
       </button>
+      <a routerLink="/history" (click)="drawer.close()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7L3 8" />
+        </svg>
+        {{ lang.t('पठन इतिहास', 'Reading history') }}
+      </a>
+      <a routerLink="/about" (click)="drawer.close()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 16v-4m0-4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+        {{ lang.t('नीति व गोपनीयता', 'Policy & privacy') }}
+      </a>
       <a routerLink="/login" (click)="drawer.close()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0" />
+        </svg>
         {{ lang.t('लॉगिन', 'Login') }}
       </a>
       <div class="languages" role="group" aria-label="भाषा / Language">
-        <button [attr.aria-pressed]="lang.language() === 'hi'" (click)="lang.choose('hi')">हिन्दी</button>
-        <button [attr.aria-pressed]="lang.language() === 'en'" (click)="lang.choose('en')">English</button>
+        <button type="button" [attr.aria-pressed]="lang.language() === 'hi'" (click)="lang.choose('hi')">हिन्दी</button>
+        <button type="button" [attr.aria-pressed]="lang.language() === 'en'" (click)="lang.choose('en')">English</button>
       </div>
     </div>
   </ng-template>
@@ -123,27 +197,25 @@
     <nav class="primary"><ng-container [ngTemplateOutlet]="navigation" /></nav>
     <ng-container [ngTemplateOutlet]="menu" />
   </aside>
-  <header class="topbar">
-    <ng-container [ngTemplateOutlet]="brand" />
-    <button (click)="drawer.showModal()" aria-haspopup="dialog">☰ {{ lang.t('मेन्यू', 'Menu') }}</button>
-  </header>
   <div class="workspace"><router-outlet /></div>
   <nav class="mobile-nav">
     <ng-container [ngTemplateOutlet]="navigation" />
-    <button (click)="drawer.showModal()" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    <button type="button" (click)="drawer.showModal()" aria-haspopup="dialog" [attr.aria-label]="lang.t('सेटिंग्स और मेन्यू', 'Settings and menu')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
       <small>{{ lang.t('और', 'More') }}</small>
     </button>
   </nav>
   <dialog #drawer aria-labelledby="drawer-title" (click)="ifBackdrop($event, drawer)">
     <div class="sheet">
       <header>
-        <h2 id="drawer-title">{{ lang.t('मेन्यू', 'Menu') }}</h2>
-        <button (click)="drawer.close()" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
+        <h2 id="drawer-title">{{ lang.t('मेन्यू व सेटिंग्स', 'Menu & Settings') }}</h2>
+        <button type="button" (click)="drawer.close()" [attr.aria-label]="lang.t('बंद करें', 'Close')">×</button>
       </header>
       <ng-container [ngTemplateOutlet]="menu" />
     </div>
   </dialog>
 } @else {
-  <p class="language-screen">NewsGPT…</p>
+  <div class="onboarding-backdrop">
+    <p class="loading-brand">NewsGPT…</p>
+  </div>
 }

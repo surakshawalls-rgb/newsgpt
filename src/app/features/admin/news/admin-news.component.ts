@@ -81,8 +81,8 @@ import { STORY_TOPIC_KEYS, Story, topicLabel } from '../../../core/models/story.
       .meta strong{color:var(--color-ink)}
       h2{margin:8px 0;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
       img{width:100%;max-height:280px;object-fit:cover;border-radius:8px}
-      .body{white-space:pre-wrap;line-height:1.65;color:#26352f;overflow-wrap:anywhere}
-      .reason{padding:8px 10px;border-left:4px solid #d64545;background:#fdeeee;color:#8a1f1f;font-size:14px}
+      .body{white-space:pre-wrap;line-height:1.65;color:var(--color-ink);overflow-wrap:anywhere}
+      .reason{padding:8px 10px;border-left:4px solid var(--color-danger);background:var(--color-danger-surface);color:var(--color-danger);font-size:14px}
       label{display:block;margin-top:8px;font-size:13px;font-weight:600}
       textarea{width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid var(--color-border);border-radius:var(--radius-control);font:inherit}
       .actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}

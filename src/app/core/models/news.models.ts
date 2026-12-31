@@ -1,3 +1,5 @@
+export type SummaryKind = 'source_excerpt' | 'extractive' | 'editorial' | 'headline_only';
+
 export interface NewsArticle {
   id: string;
   headline: string;
@@ -10,6 +12,17 @@ export interface NewsArticle {
   publishedAt: string;
   language: 'hi' | 'en';
   breaking?: boolean;
+  /** Canonical geo metadata derived from verified editorial field or real text evidence. */
+  areaId?: string | null;
+  geoScope?: 'local' | 'nearby' | 'state' | 'india' | 'world';
+  geoEvidence?: 'editorial' | 'metadata' | 'alias_match' | 'nearby_match' | 'state_match' | 'unverified';
+  geoLabel?: string;
+  /** Honest provenance of summary text. */
+  summaryKind?: SummaryKind;
+  /** Original author credit (for reporter/admin-published stories). */
+  authorName?: string;
+  authorDesignation?: string;
+  authorAvatarUrl?: string;
 }
 
 export const NEWS_CATEGORIES = [

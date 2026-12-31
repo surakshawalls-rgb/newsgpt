@@ -24,6 +24,26 @@ export const routes: Routes = [
       import('./features/saved/saved.component').then((m) => m.SavedNewsComponent),
   },
   {
+    path: 'news/:id',
+    loadComponent: () =>
+      import('./features/news-detail/news-detail.component').then((m) => m.NewsDetailComponent),
+  },
+  {
+    path: 'history',
+    loadComponent: () =>
+      import('./features/history/history.component').then((m) => m.HistoryComponent),
+  },
+  {
+    path: 'local/:state/:district',
+    loadComponent: () =>
+      import('./features/local/local-district.component').then((m) => m.LocalDistrictComponent),
+  },
+  {
+    path: 'about',
+    loadComponent: () =>
+      import('./features/about/editorial-policy.component').then((m) => m.EditorialPolicyComponent),
+  },
+  {
     path: 'login',
     canActivate: [loginGuard],
     loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
@@ -60,10 +80,42 @@ export const routes: Routes = [
           import('./features/admin/news/admin-news.component').then((m) => m.AdminNewsComponent),
       },
       {
+        path: 'publish',
+        data: { heading: 'AI News Studio' },
+        loadComponent: () =>
+          import('./features/admin/publish/admin-publish.component').then(
+            (m) => m.AdminPublishComponent,
+          ),
+      },
+      {
+        path: 'team',
+        data: { heading: 'Team & Roles' },
+        loadComponent: () =>
+          import('./features/admin/team/admin-team.component').then((m) => m.AdminTeamComponent),
+      },
+      {
+        path: 'profile',
+        data: { heading: 'My Profile' },
+        loadComponent: () =>
+          import('./features/admin/profile/admin-profile.component').then(
+            (m) => m.AdminProfileComponent,
+          ),
+      },
+      {
         path: 'providers',
         data: { heading: 'News Provider' },
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/admin/providers/admin-providers.component').then(
+            (m) => m.AdminProvidersComponent,
+          ),
+      },
+      {
+        path: 'review',
+        data: { heading: 'Review Queue' },
+        loadComponent: () =>
+          import('./features/admin/review/admin-review.component').then(
+            (m) => m.AdminReviewComponent,
+          ),
       },
       { path: '**', redirectTo: '' },
     ],
@@ -78,7 +130,9 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/reporter/reporter-dashboard.component').then(
+            (m) => m.ReporterDashboardComponent,
+          ),
       },
       {
         path: 'publish',
@@ -104,12 +158,16 @@ export const routes: Routes = [
       {
         path: 'alerts',
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/reporter/reporter-alerts.component').then(
+            (m) => m.ReporterAlertsComponent,
+          ),
       },
       {
         path: 'profile',
         loadComponent: () =>
-          import('./features/admin/coming-soon.component').then((m) => m.ComingSoonComponent),
+          import('./features/reporter/reporter-profile.component').then(
+            (m) => m.ReporterProfileComponent,
+          ),
       },
       {
         path: 'guidelines',

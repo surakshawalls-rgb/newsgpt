@@ -1,0 +1,284 @@
+<div class="studio-wrap">
+  <header class="studio-header">
+    <div>
+      <span class="role-badge">{{ role() === 'admin' ? lang.t('सीधा प्रकाशन', 'Direct Publish') : lang.t('समीक्षा ड्राफ्ट', 'Review Queue') }}</span>
+      <h1>{{ heading() }}</h1>
+    </div>
+    <a class="back-link" [routerLink]="backRoute()">
+      {{ role() === 'admin' ? lang.t('समीक्षा सूची →', 'Review queue →') : lang.t('मेरी खबरें →', 'My stories →') }}
+    </a>
+  </header>
+
+  @if (loading()) {
+    <p class="muted">{{ lang.t('लोड हो रहा है…', 'Loading…') }}</p>
+  } @else {
+    @if (rejectionReason()) {
+      <p class="banner error" role="status">
+        <strong>{{ lang.t('अस्वीकृति का कारण:', 'Rejection reason:') }}</strong> {{ rejectionReason() }}
+      </p>
+    }
+
+    @if (!locked() && !previewing()) {
+      <!-- Multi-Format Source Switcher -->
+      <nav class="mode-tabs no-scrollbar" [attr.aria-label]="lang.t('खबर बनाने के तरीके', 'News input modes')">
+        @for (m of modes; track m.id) {
+          <button type="button" [class.active]="activeMode() === m.id" (click)="setMode(m.id)">
+            <span aria-hidden="true">{{ m.icon }}</span>
+            {{ lang.t(m.hi, m.en) }}
+          </button>
+        }
+      </nav>
+
+      <!-- Mode-Specific AI Capture Deck -->
+      @switch (activeMode()) {
+        @case ('write') {
+          <section class="source-card">
+            <div class="card-head">
+              <strong>{{ lang.t('स्मार्ट टेम्प्लेट (IndexedDB)', 'Story Templates (IndexedDB)') }}</strong>
+              <small>{{ lang.t('एक टैप में ड्राफ्ट शुरू करें', 'Start fast in one tap') }}</small>
+            </div>
+            <div class="chip-row">
+              @for (tpl of templates.reporterTemplates(); track tpl.id) {
+                <button type="button" class="chip" (click)="applyTemplate(tpl)">
+                  {{ lang.t(tpl.labelHi, tpl.labelEn) }}
+                </button>
+              }
+            </div>
+            @if (activeTemplateTip()) {
+              <p class="hint-line">💡 {{ activeTemplateTip() }}</p>
+            }
+          </section>
+        }
+
+        @case ('scan') {
+          <section class="source-card">
+            <div class="card-head">
+              <strong>📰 {{ lang.t('अख़बार स्कैन (OCR → AI खबर)', 'Newspaper Scan (OCR → AI News)') }}</strong>
+              <select class="ocr-lang" [ngModel]="ocrLang()" (ngModelChange)="ocrLang.set($event)" aria-label="OCR language">
+                <option value="hin+eng">{{ lang.t('हिन्दी + English', 'Hindi + English') }}</option>
+                <option value="hin">{{ lang.t('केवल हिन्दी', 'Hindi only') }}</option>
+                <option value="eng">{{ lang.t('केवल English', 'English only') }}</option>
+              </select>
+            </div>
+            <p class="sub">{{ lang.t('मोबाइल कैमरे से अख़बार की कटिंग स्कैन करें या गैलरी से चुनें। OCR टेक्स्ट से AI कई शीर्षक और पूरी खबर बनाएगा।', 'Scan a newspaper clipping with your camera or choose a photo. OCR + AI generates dynamic headlines and news copy.') }}</p>
+            <div class="capture-actions">
+              <label class="ui-button ui-button-primary">
+                📷 {{ lang.t('कैमरा से स्कैन करें', 'Scan with camera') }}
+                <input type="file" accept="image/*" capture="environment" hidden (change)="onCaptureFile($event, false)" [disabled]="ocrBusy()" />
+              </label>
+              <label class="ui-button ui-button-secondary">
+                📁 {{ lang.t('फ़ाइल चुनें', 'Choose image') }}
+                <input type="file" accept="image/*" hidden (change)="onCaptureFile($event, false)" [disabled]="ocrBusy()" />
+              </label>
+            </div>
+          </section>
+        }
+
+        @case ('image') {
+          <section class="source-card">
+            <div class="card-head">
+              <strong>🖼 {{ lang.t('फोटो अपलोड → AI समाचार ड्राफ्ट', 'Upload Image → AI News Draft') }}</strong>
+            </div>
+            <p class="sub">{{ lang.t('पोस्टर, नोटिस या घटना की फोटो अपलोड करें — AI टेक्स्ट स्कैन करेगा, फोटो को छोटा/EXIF-मुक्त करके जोड़ेगा और खबर तैयार करेगा।', 'Upload any photo, poster, or notice. AI scans text, strips EXIF metadata, attaches the cover photo, and drafts the story.') }}</p>
+            <div class="capture-actions">
+              <label class="ui-button ui-button-primary">
+                ⬆ {{ lang.t('फोटो अपलोड करें', 'Upload & Scan Image') }}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onCaptureFile($event, true)" [disabled]="ocrBusy() || imageBusy()" />
+              </label>
+            </div>
+          </section>
+        }
+
+        @case ('screenshot') {
+          <section class="source-card">
+            <div class="card-head">
+              <strong>📱 {{ lang.t('स्क्रीनशॉट → लोकल AI खबर', 'Screenshot → Local AI News') }}</strong>
+            </div>
+            <p class="sub">{{ lang.t('मोबाइल स्क्रीनशॉट अपलोड करें, Ctrl+V से पेस्ट करें, या स्क्रीन कैप्चर करें। फिर नीचे अपने अतिरिक्त शब्द जोड़कर AI से खबर बनवाएं।', 'Upload, paste (Ctrl+V), or capture a screenshot. Add extra words below to blend your own reporting into the AI draft.') }}</p>
+            <div class="capture-actions">
+              <label class="ui-button ui-button-primary">
+                📱 {{ lang.t('स्क्रीनशॉट अपलोड', 'Upload Screenshot') }}
+                <input type="file" accept="image/*" hidden (change)="onCaptureFile($event, true)" [disabled]="ocrBusy()" />
+              </label>
+              <button type="button" class="ui-button ui-button-secondary" (click)="captureScreen()" [disabled]="ocrBusy()">
+                🖥 {{ lang.t('स्क्रीन कैप्चर', 'Capture Screen') }}
+              </button>
+            </div>
+          </section>
+        }
+
+        @case ('youtube') {
+          <section class="source-card">
+            <div class="card-head">
+              <strong>▶ {{ lang.t('YouTube URL → ट्रांसक्रिप्ट व AI खबर', 'YouTube URL → Transcript & AI Draft') }}</strong>
+            </div>
+            <div class="yt-row">
+              <input class="ui-input" type="url" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" placeholder="https://www.youtube.com/watch?v=..." />
+              <button type="button" class="ui-button ui-button-primary" (click)="loadYoutube()" [disabled]="youtubeBusy() || !youtubeUrl().trim()">
+                {{ youtubeBusy() ? lang.t('ला रहे हैं…', 'Fetching…') : lang.t('ट्रांसक्रिप्ट लाएं', 'Fetch & Draft') }}
+              </button>
+            </div>
+            @if (youtubeMeta(); as yt) {
+              <div class="yt-preview">
+                <img [src]="yt.thumbnailUrl" alt="" />
+                <div>
+                  <strong>{{ yt.title }}</strong>
+                  <small>{{ yt.author }} · {{ yt.hasCaptions ? lang.t('कैप्शन प्राप्त', 'Captions extracted') : lang.t('कैप्शन उपलब्ध नहीं', 'No public captions') }}</small>
+                </div>
+              </div>
+            }
+          </section>
+        }
+      }
+
+      <!-- OCR Progress Bar -->
+      @if (ocrBusy()) {
+        <div class="ocr-progress" role="status">
+          <div class="bar"><span [style.width.%]="ocrProgress()"></span></div>
+          <small>{{ ocrStage() }} ({{ ocrProgress() }}%)</small>
+        </div>
+      }
+
+      <!-- Extracted Text + Extra Words Panel for AI Modes -->
+      @if (activeMode() !== 'write') {
+        <section class="source-card">
+          <label class="field-label" for="extracted-text">
+            {{ activeMode() === 'youtube' ? lang.t('ट्रांसक्रिप्ट / मुख्य पाठ', 'Transcript / Source text') : lang.t('OCR द्वारा निकाला गया पाठ (संपादित कर सकते हैं)', 'Extracted OCR text (editable)') }}
+            @if (ocrConfidence() !== null) {
+              <span class="conf-pill">{{ ocrConfidence() }}%</span>
+            }
+          </label>
+          <textarea id="extracted-text" rows="4" class="ui-input" [ngModel]="extractedText()" (ngModelChange)="extractedText.set($event)"
+            [placeholder]="lang.t('यहाँ स्कैन या ट्रांसक्रिप्ट का टेक्स्ट दिखेगा… आप हाथ से भी पेस्ट कर सकते हैं।', 'OCR or transcript text appears here… you can also paste text manually.')"></textarea>
+
+          <label class="field-label" for="extra-notes">
+            {{ lang.t('अतिरिक्त शब्द / संदर्भ (वैकल्पिक — खबर में जुड़ेंगे)', 'Additional words / context (optional — woven into the draft)') }}
+          </label>
+          <textarea id="extra-notes" rows="2" class="ui-input" [ngModel]="extraNotes()" (ngModelChange)="extraNotes.set($event)"
+            [placeholder]="lang.t('उदा: स्थान, प्रत्यक्षदर्शी का बयान, या अपनी रिपोर्टिंग के 1-2 वाक्य…', 'e.g. locality, eyewitness quote, or extra reporting lines to include…')"></textarea>
+
+          <div class="capture-actions">
+            <button type="button" class="ui-button ui-button-primary" (click)="generateAiDraft(false)" [disabled]="drafting()">
+              ✦ {{ drafting() ? lang.t('ड्राफ्ट बन रहा है…', 'Drafting…') : lang.t('AI ड्राफ्ट बनाएं', 'Generate AI Draft') }}
+            </button>
+            <button type="button" class="ui-button ui-button-secondary" (click)="generateAiDraft(true)" [disabled]="drafting()">
+              ↻ {{ lang.t('नए शीर्षक सुझाएं', 'New Headlines') }}
+            </button>
+          </div>
+        </section>
+      }
+
+      <!-- Dynamic AI Headline Suggestions -->
+      @if (aiHeadlines().length > 0) {
+        <section class="source-card headline-picker">
+          <div class="card-head">
+            <span class="ai-badge">✦ {{ draftEngine() === 'on-device' ? lang.t('ऑन-डिवाइस AI शीर्षक', 'On-Device AI Headlines') : lang.t('AI सुझाए शीर्षक', 'AI Headline Options') }}</span>
+            <button type="button" class="mini-link" (click)="generateAiDraft(true)">↻ {{ lang.t('बदलें', 'Shuffle') }}</button>
+          </div>
+          <div class="headline-options">
+            @for (opt of aiHeadlines(); track opt) {
+              <button type="button" [class.active]="headline() === opt" (click)="pickHeadline(opt)">{{ opt }}</button>
+            }
+          </div>
+        </section>
+      }
+    }
+
+    <!-- Preview OR Editor -->
+    @if (previewing()) {
+      <article class="preview-card animate-fade-up">
+        @if (imageUrl(); as src) { <img [src]="src" alt="" /> }
+        <div class="meta-line">
+          @if (isBreaking()) { <span class="breaking-chip">{{ lang.t('ब्रेकिंग', 'BREAKING') }}</span> }
+          <small>{{ topicLabel(category(), lang.language()) }} · {{ area() }} · {{ language() === 'hi' ? 'हिन्दी' : 'English' }}</small>
+        </div>
+        <h2>{{ headline() }}</h2>
+        <p class="body">{{ content() }}</p>
+      </article>
+      <div class="actions">
+        <button type="button" class="ui-button ui-button-secondary" (click)="previewing.set(false)">← {{ lang.t('संपादन पर वापस', 'Back to editor') }}</button>
+      </div>
+    } @else {
+      <form class="editor-card" (submit)="$event.preventDefault()">
+        <label class="field-label" for="headline">{{ lang.t('शीर्षक', 'Headline') }}</label>
+        <input id="headline" name="headline" type="text" class="ui-input" maxlength="200" [disabled]="locked() || busy()" [ngModel]="headline()" (ngModelChange)="headline.set($event)" />
+        <small class="count">{{ headline().trim().length }}/{{ limits.headlineMax }}</small>
+
+        <label class="field-label" for="content">{{ lang.t('पूरी खबर', 'Full story') }}</label>
+        <textarea id="content" name="content" rows="9" class="ui-input" maxlength="20000" [disabled]="locked() || busy()" [ngModel]="content()" (ngModelChange)="content.set($event)"></textarea>
+        <small class="count">{{ content().trim().length }}/{{ limits.contentMax }} ({{ lang.t('न्यूनतम', 'min') }} {{ limits.contentMin }})</small>
+
+        @if (headline().trim().length >= 5 || content().trim().length >= 20) {
+          @let check = draftAnalysis();
+          <div class="clarity-box">
+            <div class="clarity-top">
+              <span class="ai-badge">✦ {{ lang.t('गुणवत्ता जाँच', 'Clarity Check') }}</span>
+              <strong>{{ check.score }}/100</strong>
+            </div>
+            <div class="bar"><span [style.width.%]="check.score"></span></div>
+            @if (check.suggestedCategory !== category()) {
+              <button type="button" class="suggest-btn" (click)="applySuggestedCategory()">
+                {{ lang.t('सुझाई श्रेणी लागू करें:', 'Use category:') }} <strong>{{ topicLabel(check.suggestedCategory, lang.language()) }}</strong>
+              </button>
+            }
+          </div>
+        }
+
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="category">{{ lang.t('श्रेणी', 'Category') }}</label>
+            <select id="category" name="category" class="ui-input" [disabled]="locked() || busy()" [ngModel]="category()" (ngModelChange)="category.set($event)">
+              @for (topic of topics; track topic) {
+                <option [value]="topic">{{ topicLabel(topic, lang.language()) }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="language">{{ lang.t('भाषा', 'Language') }}</label>
+            <select id="language" name="language" class="ui-input" [disabled]="locked() || busy()" [ngModel]="language()" (ngModelChange)="language.set($event)">
+              <option value="hi">हिन्दी</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label" for="area">{{ lang.t('क्षेत्र (जिला)', 'Area (district)') }}</label>
+        <input id="area" name="area" type="text" class="ui-input" maxlength="80" [disabled]="locked() || busy() || areaFixed()" [ngModel]="area()" (ngModelChange)="area.set($event)" />
+
+        @if (role() === 'admin') {
+          <label class="field-label" for="source-url">{{ lang.t('मूल स्रोत लिंक (वैकल्पिक)', 'Source URL (optional)') }}</label>
+          <input id="source-url" name="sourceUrl" type="url" class="ui-input" placeholder="https://..." [disabled]="locked() || busy()" [ngModel]="sourceUrl()" (ngModelChange)="sourceUrl.set($event)" />
+          <label class="check-row">
+            <input type="checkbox" [ngModel]="isBreaking()" (ngModelChange)="isBreaking.set($event)" name="isBreaking" />
+            <span>{{ lang.t('ब्रेकिंग न्यूज़ के रूप में चिह्नित करें', 'Mark as Breaking News') }}</span>
+          </label>
+        }
+
+        <label class="field-label" for="cover-photo">{{ lang.t('कवर फोटो (वैकल्पिक)', 'Cover photo (optional)') }}</label>
+        @if (imageUrl(); as src) {
+          <img class="thumb" [src]="src" alt="" />
+          <button type="button" class="ui-button ui-button-secondary" (click)="removeImage()" [disabled]="locked() || busy()">{{ lang.t('फोटो हटाएँ', 'Remove photo') }}</button>
+        }
+        <input id="cover-photo" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="locked() || busy() || imageBusy()" (change)="onCoverFile($event)" />
+      </form>
+
+      <div class="actions">
+        <button type="button" class="ui-button ui-button-secondary" (click)="previewing.set(true)" [disabled]="!valid()">{{ lang.t('पूर्वावलोकन', 'Preview') }}</button>
+        <button type="button" class="ui-button ui-button-secondary" (click)="save(false)" [disabled]="locked() || busy() || imageBusy() || !valid()">{{ lang.t('ड्राफ्ट सहेजें', 'Save draft') }}</button>
+        <button type="button" class="ui-button ui-button-primary" (click)="save(true)" [disabled]="locked() || busy() || imageBusy() || !valid()">
+          @if (busy()) {
+            {{ lang.t('भेजा जा रहा है…', 'Publishing…') }}
+          } @else if (role() === 'admin') {
+            {{ lang.t('सीधे प्रकाशित करें', 'Publish Live Now') }}
+          } @else {
+            {{ lang.t('समीक्षा के लिए भेजें', 'Submit for review') }}
+          }
+        </button>
+      </div>
+    }
+
+    @if (message()) {
+      <p [class]="messageIsError() ? 'banner error' : 'banner ok'" role="status">{{ message() }}</p>
+    }
+  }
+</div>

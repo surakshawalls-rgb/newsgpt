@@ -7,12 +7,17 @@ import {
 import express from 'express';
 import { join } from 'node:path';
 import { getNewsFromProvider } from './server/news-proxy.mjs';
+import { getYouTubeTranscript } from './server/youtube-transcript.mjs';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
+const configuredHosts = (process.env['ALLOWED_HOSTS'] ?? '')
+  .split(',')
+  .map((host) => host.trim())
+  .filter(Boolean);
 const angularApp = new AngularNodeAppEngine({
-  allowedHosts: ['192.168.31.68', 'localhost'],
+  allowedHosts: configuredHosts.length > 0 ? configuredHosts : ['localhost', '127.0.0.1'],
 });
 
 app.use('/admin', (_req, res, next) => {
@@ -41,6 +46,18 @@ app.get('/api/news', async (req, res, next) => {
   try {
     const result = await getNewsFromProvider(query, language, offset, req.query['fresh'] === '1');
     res.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=60');
+    res.status(result.status).json(result.body);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/youtube-transcript', async (req, res, next) => {
+  const url = typeof req.query['url'] === 'string' ? req.query['url'] : '';
+  const language = req.query['language'] === 'en' ? 'en' : 'hi';
+  try {
+    const result = await getYouTubeTranscript(url, language);
+    res.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=300');
     res.status(result.status).json(result.body);
   } catch (error) {
     next(error);

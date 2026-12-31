@@ -1,14 +1,16 @@
-import { afterNextRender, Injectable, signal } from '@angular/core';
+import { afterNextRender, Injectable, inject, signal } from '@angular/core';
 import { NewsArticle } from '../models/news.models';
+import { NewsDbService } from './news-db.service';
 
 const STORAGE_KEY = 'newsgpt-saved-articles-v1';
 
 @Injectable({ providedIn: 'root' })
 export class BookmarkService {
+  private readonly db = inject(NewsDbService);
   readonly articles = signal<NewsArticle[]>([]);
 
   constructor() {
-    afterNextRender(() => this.restore());
+    afterNextRender(() => void this.restore());
   }
 
   has(articleId: string): boolean {
@@ -16,14 +18,24 @@ export class BookmarkService {
   }
 
   toggle(article: NewsArticle): void {
-    const articles = this.has(article.id)
+    const exists = this.has(article.id);
+    const articles = exists
       ? this.articles().filter((saved) => saved.id !== article.id)
       : [article, ...this.articles()];
     this.articles.set(articles);
     this.persist(articles);
+    if (exists) void this.db.removeBookmark(article.id);
+    else void this.db.putBookmark(article);
   }
 
-  private restore(): void {
+  clearLanguage(language: 'hi' | 'en'): void {
+    const remaining = this.articles().filter((a) => a.language !== language);
+    this.articles.set(remaining);
+    this.persist(remaining);
+    void this.db.saveBookmarks(remaining);
+  }
+
+  private async restore(): Promise<void> {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
       if (Array.isArray(saved)) {
@@ -31,6 +43,20 @@ export class BookmarkService {
       }
     } catch {
       this.articles.set([]);
+    }
+
+    const idbSaved = await this.db.getBookmarks();
+    if (idbSaved.length > 0) {
+      const merged = new Map<string, NewsArticle>();
+      for (const item of idbSaved) merged.set(item.id, item);
+      for (const item of this.articles()) {
+        if (!merged.has(item.id)) merged.set(item.id, item);
+      }
+      const next = Array.from(merged.values());
+      this.articles.set(next);
+      this.persist(next);
+    } else if (this.articles().length > 0) {
+      await this.db.saveBookmarks(this.articles());
     }
   }
 

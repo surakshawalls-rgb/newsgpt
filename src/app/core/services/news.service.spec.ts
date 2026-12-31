@@ -110,6 +110,41 @@ describe('NewsService location-based local feed', () => {
     );
     http.verify();
   });
+
+  it('never relabels an unrelated Mumbai story as Bhadohi and filters strict local scope', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(NewsService);
+    const http = TestBed.inject(HttpTestingController);
+    let page: NewsPage | undefined;
+
+    service
+      .getByCategoryPage('स्थानीय समाचार', 0, { district: 'Bhadohi', state: 'Uttar Pradesh' })
+      .subscribe((result) => (page = result));
+
+    http.expectOne((req) => req.url === '/api/news').flush({
+      articles: [
+        {
+          title: 'Mumbai coastal road opens new lane',
+          url: 'https://example.com/mumbai',
+          seendate: '20261209T120000Z',
+        },
+        {
+          title: 'Bhadohi carpet weavers export report',
+          url: 'https://example.com/bhadohi',
+          seendate: '20261209T120000Z',
+        },
+      ],
+      hasMore: false,
+      nextOffset: 2,
+    });
+
+    expect(page?.articles[0].location).not.toBe('Bhadohi');
+    expect(page?.articles[0].geoScope).toBe('india');
+    expect(page?.articles[1].geoScope).toBe('local');
+    http.verify();
+  });
 });
 describe('NewsService topic mapping',()=>{it('queries newly supported topics using their stable ids',()=>{TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});const service=TestBed.inject(NewsService);const http=TestBed.inject(HttpTestingController);service.getByCategory('प्रौद्योगिकी').subscribe();const req=http.expectOne(r=>r.url.endsWith('/rest/v1/news_articles'));expect(req.request.params.get('feed_topic')).toBe('eq.technology');req.flush([]);http.verify();});});
 describe('NewsService language and errors',()=>{it('queries the currently selected English feed',()=>{TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});const service=TestBed.inject(NewsService);const language=TestBed.inject(LanguageService);const http=TestBed.inject(HttpTestingController);language.choose('en');service.getByCategory('स्थानीय समाचार').subscribe();const req=http.expectOne(r=>r.url.endsWith('/rest/v1/news_articles'));expect(req.request.params.get('language')).toBe('eq.en');req.flush([]);http.verify();});it('explains that the feed migration is missing in the selected language',()=>{TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});const service=TestBed.inject(NewsService);const language=TestBed.inject(LanguageService);language.choose('en');const error=new HttpErrorResponse({status:404,error:{code:'PGRST205'}});expect(service.userFacingError(error)).toContain('Apply the Supabase migrations');});});

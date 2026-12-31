@@ -1,4 +1,5 @@
 import { NewsReaderService } from '../../core/services/news-reader.service';
+import { ArticleAiInsight, NewsAiService } from '../../core/services/news-ai.service';
 import { DatePipe } from '@angular/common';
 import {
   Component,
@@ -43,9 +44,12 @@ export class ReelsComponent {
   private narrationVersion = 0;
   private stopping?: Promise<void>;
   private readonly reader = inject(NewsReaderService);
-  readonly tones = ['#008c85', '#3057aa', '#ac5234', '#724595'];
+  private readonly ai = inject(NewsAiService);
+  readonly tones = ['#be123c', '#1d4ed8', '#0f766e', '#334155'];
   readonly index = signal(0);
   readonly notice = signal('');
+  readonly activeInsight = signal<ArticleAiInsight | null>(null);
+  readonly insightOpen = signal(false);
   private messageTimer?: ReturnType<typeof setTimeout>;
 
   private readonly news = inject(NewsService);
@@ -156,6 +160,8 @@ export class ReelsComponent {
     const article = this.articles()[index];
     if (article && index !== this.index()) {
       this.stopAudio();
+      this.insightOpen.set(false);
+      this.activeInsight.set(null);
       this.index.set(index);
       this.markSeen(article.id);
       this.queueNarration(article);
@@ -270,6 +276,16 @@ export class ReelsComponent {
     this.notice.set(message);
     clearTimeout(this.messageTimer);
     this.messageTimer = setTimeout(() => this.notice.set(''), 2400);
+  }
+
+  async toggleInsight(article: NewsArticle): Promise<void> {
+    if (this.insightOpen() && this.activeInsight()?.articleId === article.id) {
+      this.insightOpen.set(false);
+      return;
+    }
+    this.insightOpen.set(true);
+    const insight = await this.ai.summarizeArticle(article);
+    this.activeInsight.set(insight);
   }
 
   async share(article: NewsArticle): Promise<void> {

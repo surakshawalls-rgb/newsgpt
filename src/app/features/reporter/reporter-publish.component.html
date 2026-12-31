@@ -11,7 +11,7 @@
     }
 
     @if (previewing()) {
-      <article class="preview">
+      <article class="preview animate-fade-up">
         @if (imageUrl(); as src) {
           <img [src]="src" alt="" />
         }
@@ -23,6 +23,25 @@
         <button type="button" class="ghost" (click)="previewing.set(false)">{{ lang.t('← संपादन पर वापस', '← Back to editing') }}</button>
       </div>
     } @else {
+      @if (!locked()) {
+        <section class="template-tray" aria-label="AI Story Templates">
+          <div class="tray-head">
+            <strong>✦ {{ lang.t('AI स्टोरी टेम्प्लेट (IndexedDB)', 'AI Story Templates (IndexedDB)') }}</strong>
+            <small>{{ lang.t('एक टैप में तेज़ ड्राफ्ट शुरू करें', 'Start a structured draft in one tap') }}</small>
+          </div>
+          <div class="tray-chips">
+            @for (tpl of templates.reporterTemplates(); track tpl.id) {
+              <button type="button" class="tpl-chip" (click)="applyTemplate(tpl)">
+                {{ lang.t(tpl.labelHi, tpl.labelEn) }}
+              </button>
+            }
+          </div>
+          @if (activeTemplateTip()) {
+            <p class="tpl-tip">💡 {{ activeTemplateTip() }}</p>
+          }
+        </section>
+      }
+
       <form class="form" (submit)="$event.preventDefault()">
         <label for="headline">{{ lang.t('शीर्षक', 'Heading') }}</label>
         <input id="headline" name="headline" type="text" maxlength="200" [disabled]="locked() || busy()"
@@ -33,6 +52,30 @@
         <textarea id="content" name="content" rows="10" maxlength="20000" [disabled]="locked() || busy()"
                   [ngModel]="content()" (ngModelChange)="content.set($event)"></textarea>
         <small class="count">{{ content().trim().length }}/{{ limits.contentMax }} ({{ lang.t('कम से कम', 'minimum') }} {{ limits.contentMin }})</small>
+
+        @if (headline().trim().length >= 5 || content().trim().length >= 20) {
+          @let check = draftAnalysis();
+          <section class="ai-assistant-box" aria-label="AI Quality Assistant">
+            <div class="score-row">
+              <span class="ai-badge">✦ {{ lang.t('AI गुणवत्ता जाँच', 'AI Clarity Check') }}</span>
+              <strong [class.good]="check.score >= 80">{{ check.score }}/100</strong>
+            </div>
+            <div class="score-bar"><span [style.width.%]="check.score"></span></div>
+            @if (check.suggestedCategory !== category()) {
+              <button type="button" class="suggest-cat" (click)="applySuggestedCategory()">
+                {{ lang.t('सुझाई श्रेणी लागू करें:', 'Apply suggested category:') }}
+                <strong>{{ topicLabel(check.suggestedCategory, lang.language()) }}</strong>
+              </button>
+            }
+            @if (check.tips.length > 0) {
+              <ul class="tips">
+                @for (tip of check.tips; track tip) {
+                  <li>{{ tip }}</li>
+                }
+              </ul>
+            }
+          </section>
+        }
 
         <div class="row">
           <div>

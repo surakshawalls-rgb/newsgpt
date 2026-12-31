@@ -52,7 +52,6 @@ function sameStory(a: Set<string>, b: Set<string>): boolean {
  * The latest stories fill the remaining places, so every page has the section.
  */
 export function findTrending(articles: NewsArticle[]): TrendingStory[] {
-  // Sorting first makes the result independent of the feed's shuffled order.
   const sorted = articles
     .map((article) => ({ article, time: Date.parse(article.publishedAt) || 0 }))
     .sort((a, b) => b.time - a.time || a.article.id.localeCompare(b.article.id));
@@ -84,7 +83,6 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
     }
   }
 
-  // Groups are already newest first, so stories with equal weight stay in that order.
   return groups
     .sort(
       (a, b) =>
@@ -103,11 +101,15 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
     @if (stories().length > 0) {
       <details>
         <summary>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M2 17l7-7 4 4 9-10m-7 0h7v7"/>
-          </svg>
-          {{ hasTrending() ? lang.t('ट्रेंडिंग खबरें', 'Trending news') : lang.t('ताज़ा सुर्खियां', 'Latest headlines') }}
-          <span>{{ stories().length }}</span>
+          <span class="icon-wrap" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M2 17l7-7 4 4 9-10m-7 0h7v7"/>
+            </svg>
+          </span>
+          <span class="title">
+            {{ hasTrending() ? lang.t('ट्रेंडिंग खबरें', 'Trending news') : lang.t('ताज़ा सुर्खियां', 'Latest headlines') }}
+          </span>
+          <span class="count">{{ stories().length }}</span>
         </summary>
         <ol>
           @for (story of stories(); track story.article.id) {
@@ -115,25 +117,24 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
               <a [href]="story.article.sourceUrl" target="_blank" rel="noopener noreferrer">
                 <span class="rank" aria-hidden="true">{{ $index + 1 }}</span>
                 <h3>{{ story.article.headline }}</h3>
-                <time [attr.datetime]="story.article.publishedAt">
-                  {{
-                    story.article.publishedAt
-                      | date
-                        : 'dd MMM, h:mm a'
-                        : '+0530'
-                        : (lang.language() === 'hi' ? 'hi-IN' : 'en-IN')
-                  }}
-                </time>
-                <small>
+                <div class="meta-line">
+                  <time [attr.datetime]="story.article.publishedAt">
+                    {{
+                      story.article.publishedAt
+                        | date
+                          : 'dd MMM, h:mm a'
+                          : '+0530'
+                          : (lang.language() === 'hi' ? 'hi-IN' : 'en-IN')
+                    }}
+                  </time>
                   @if (story.breaking) {
-                    <strong>{{ lang.t('ब्रेकिंग', 'Breaking') }}</strong>
+                    <strong class="breaking">{{ lang.t('ब्रेकिंग', 'Breaking') }}</strong>
+                  } @else if (story.sources > 1) {
+                    <small class="multi">{{ story.sources }} {{ lang.t('स्रोतों पर', 'sources') }}</small>
+                  } @else {
+                    <small>{{ lang.t('ताज़ा', 'Latest') }}</small>
                   }
-                  @if (story.sources > 1) {
-                    {{ story.sources }} {{ lang.t('स्रोतों पर', 'sources') }}
-                  } @else if (!story.breaking) {
-                    {{ lang.t('ताज़ा', 'Latest') }}
-                  }
-                </small>
+                </div>
               </a>
             </li>
           }
@@ -142,33 +143,53 @@ export function findTrending(articles: NewsArticle[]): TrendingStory[] {
     }
   `,
   styles: `
-    :host { display: block; max-width: var(--reading-width); margin: 20px auto 0; }
-    details { background: white; border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+    :host { display: block; max-width: var(--reading-width); margin: 22px auto 0; }
+    details {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
     summary {
-      display: flex; align-items: center; gap: 12px; padding: 16px 20px;
-      cursor: pointer; font-weight: 700; list-style: none; border-radius: inherit;
+      display: flex; align-items: center; gap: 12px; padding: 15px 18px;
+      cursor: pointer; font-weight: 700; color: var(--color-ink);
+      list-style: none; user-select: none;
     }
     summary::-webkit-details-marker { display: none; }
     summary::after {
       content: ''; width: 8px; height: 8px; margin-left: auto;
-      border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+      border: solid var(--color-muted); border-width: 0 2px 2px 0;
+      transform: rotate(45deg); transition: transform 150ms ease;
     }
     details[open] summary::after { transform: rotate(225deg); }
-    svg, summary:hover, a:hover h3 { color: var(--color-primary); }
-    span {
+    .icon-wrap {
+      width: 32px; height: 32px; border-radius: 10px;
+      display: grid; place-items: center;
       background: var(--color-tint); color: var(--color-primary);
-      font-size: 14px; font-weight: 800; padding: 3px 9px; border-radius: 8px;
     }
-    ol { margin: 0; padding: 0 18px; list-style: none; }
+    .count {
+      background: var(--color-ai-soft); color: var(--color-ai);
+      font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+    }
+    ol { margin: 0; padding: 0 18px 4px; list-style: none; }
     a {
-      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px;
-      padding: 15px 0; border-top: 1px solid var(--color-border);
+      display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 12px;
+      padding: 14px 0; border-top: 1px solid var(--color-border);
       text-decoration: none; color: inherit; align-items: start;
     }
-    .rank { grid-row: 1 / 4; }
-    h3 { margin: 0; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
-    time, small { color: var(--color-muted); font-size: 13px; }
-    strong { color: var(--color-danger); }
+    a:hover h3 { color: var(--color-primary); }
+    .rank {
+      grid-row: 1 / 3; width: 26px; height: 26px; border-radius: 8px;
+      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+      background: var(--color-surface-elevated); color: var(--color-primary);
+      border: 1px solid var(--color-border);
+    }
+    h3 { margin: 0; font-size: 15px; line-height: 1.5; color: var(--color-ink); overflow-wrap: anywhere; }
+    .meta-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    time, small { color: var(--color-muted); font-size: 12px; }
+    .multi { color: var(--color-primary); font-weight: 700; }
+    .breaking { color: var(--color-danger); font-size: 12px; font-weight: 800; }
   `,
 })
 export class TrendingSectionComponent {

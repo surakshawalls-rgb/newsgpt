@@ -1,30 +1,100 @@
 <main class="search-page">
   <header class="search-heading">
-    <p class="eyebrow">{{ lang.t('अपनी खबर खोजें', 'FIND A STORY') }}</p>
+    <p class="eyebrow">✦ {{ lang.t('AI स्मार्ट खोज', 'ASK NEWSGPT') }}</p>
     <h1>{{ lang.t('खबर खोजें', 'Search news') }}</h1>
-    <p>{{ lang.t('विषय, स्थान या स्रोत के नाम से खोजें।', 'Search by topic, location, or source.') }}</p>
+    <p>{{ lang.t('ऑफ़लाइन IndexedDB + लाइव खबरों में तुरंत खोजें और AI सार पाएं।', 'Instant offline IndexedDB search + live stories with AI synthesis.') }}</p>
   </header>
+
   <form (submit)="search(); $event.preventDefault()">
-    <label for="search-query">{{lang.t('खोज शब्द','Search term')}}</label>
+    <label for="search-query">{{ lang.t('खोज शब्द या प्रश्न', 'Search term or question') }}</label>
     <div class="search-box">
-      <input class="ui-input" id="search-query" name="query" [(ngModel)]="query" [placeholder]="lang.t('जैसे: भदोही शिक्षा','e.g. Bhadohi education')" />
-      <button class="ui-button ui-button-primary" type="submit" [disabled]="loading()">{{lang.t('खोजें','Search')}}</button>
+      <input
+        class="ui-input"
+        id="search-query"
+        name="query"
+        [(ngModel)]="query"
+        (ngModelChange)="onQueryInput()"
+        [placeholder]="lang.t('जैसे: भदोही शिक्षा या सरकारी योजना', 'e.g. Bhadohi education or AI')"
+      />
+      <button class="ui-button ui-button-primary" type="submit" [disabled]="loading()">
+        {{ loading() ? lang.t('खोज रहे हैं…', 'Searching…') : lang.t('✦ खोजें', '✦ Search') }}
+      </button>
     </div>
   </form>
-  @if (loading()) { <p class="search-status" role="status">{{lang.t('खोज जारी है...','Searching...')}}</p> }
-  @else if (error()) { <p class="search-status search-error" role="alert">{{ error() }}</p> }
-  @else if (searched() && articles().length === 0) { <p class="search-status">{{lang.t('इस खोज के लिए खबर नहीं मिली।','No matching news.')}}</p> }
-  @else {
-    <section class="results">
-      @for (article of articles(); track article.id) {
-        <a class="result-card" [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
-          <span>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy':'+0530':(lang.language()==='hi'?'hi-IN':'en-IN') }}</span>
-          <h2>{{ article.headline }}</h2>
-          @if (article.summary) {
-            <p>{{ article.summary }}</p>
+
+  <div class="chip-row" role="group" [attr.aria-label]="lang.t('सुझावित खोज', 'Suggested queries')">
+    @for (term of suggestions(); track term) {
+      <button type="button" class="suggestion-chip" (click)="useSuggestion(term)">{{ term }}</button>
+    }
+  </div>
+
+  <div class="cat-row" role="group" [attr.aria-label]="lang.t('श्रेणी फ़िल्टर', 'Category filter')">
+    @for (cat of categories; track cat) {
+      <button
+        type="button"
+        class="cat-chip"
+        [class.active]="selectedCategory() === cat"
+        (click)="selectCategory(cat)"
+      >
+        {{ label(cat) }}
+      </button>
+    }
+  </div>
+
+  @if (aiAnswer(); as answer) {
+    <section class="ai-answer-card animate-fade-up" aria-label="AI Answer">
+      <div class="ai-answer-head">
+        <span class="ai-badge">✦ {{ ai.engineLabel(lang.language()) }}</span>
+        <small>{{ lang.t('तुरंत संक्षेप', 'Instant Synthesis') }}</small>
+      </div>
+      <p>{{ answer.answer }}</p>
+      @if (answer.followUps.length > 0) {
+        <div class="followup-row">
+          @for (f of answer.followUps; track f) {
+            <button type="button" (click)="useSuggestion(f)">↗ {{ f }}</button>
           }
-        </a>
+        </div>
       }
     </section>
+  }
+
+  @if (loading() && offlineMatches().length === 0) {
+    <p class="search-status" role="status">{{ lang.t('खोज जारी है…', 'Searching…') }}</p>
+  } @else if (error() && offlineMatches().length === 0) {
+    <p class="search-status search-error" role="alert">{{ error() }}</p>
+  } @else if (searched() && articles().length === 0 && offlineMatches().length === 0) {
+    <p class="search-status">{{ lang.t('इस खोज के लिए खबर नहीं मिली।', 'No matching news found.') }}</p>
+  } @else {
+    @if (error() && offlineMatches().length > 0) {
+      <p class="search-status offline-banner" role="status">{{ error() }}</p>
+    }
+    @let list = articles().length > 0 ? articles() : offlineMatches();
+    @if (list.length > 0) {
+      <p class="result-meta">
+        {{ articles().length > 0 ? lang.t('लाइव परिणाम', 'Live results') : lang.t('IndexedDB ऑफ़लाइन परिणाम', 'Instant IndexedDB results') }}
+        · <strong>{{ list.length }}</strong>
+      </p>
+      <section class="results">
+        @for (article of list; track article.id) {
+          <article class="result-card">
+            <a [href]="article.sourceUrl" target="_blank" rel="noopener noreferrer">
+              <span>{{ article.source }} · {{ article.publishedAt | date:'dd MMM yyyy':'+0530':(lang.language()==='hi'?'hi-IN':'en-IN') }}</span>
+              <h2>{{ article.headline }}</h2>
+              @if (article.summary) {
+                <p>{{ article.summary }}</p>
+              }
+            </a>
+            <button
+              type="button"
+              class="save-btn"
+              [attr.aria-pressed]="bookmarks.has(article.id)"
+              (click)="bookmarks.toggle(article)"
+            >
+              {{ bookmarks.has(article.id) ? '★' : '☆' }}
+            </button>
+          </article>
+        }
+      </section>
+    }
   }
 </main>

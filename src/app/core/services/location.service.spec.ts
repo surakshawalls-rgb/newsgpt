@@ -54,7 +54,11 @@ describe('LocationService', () => {
     expect(request.request.headers.get('Accept-Language')).toBe('en');
     request.flush({ address: { county: 'Varanasi', state: 'Uttar Pradesh' } });
 
-    expect(service.area()).toEqual({ district: 'Varanasi', state: 'Uttar Pradesh' });
+    expect(service.area()).toEqual({
+      district: 'Varanasi',
+      state: 'Uttar Pradesh',
+      areaId: 'in-up-varanasi',
+    });
     expect(service.promptVisible()).toBe(false);
     expect(localStorage.getItem('newsgpt-local-area-v1')).toBe(
       '{"district":"Varanasi","state":"Uttar Pradesh"}',
@@ -78,6 +82,22 @@ describe('LocationService', () => {
 
     expect(service.status()).toBe('locating');
     expect(resolvePosition).toBeDefined();
+  });
+
+  it('never starts GPS when opening the picker and never overwrites a manual selection', () => {
+    service.openPrompt();
+    expect(service.promptVisible()).toBe(true);
+    expect(service.status()).toBe('idle');
+    expect(resolvePosition).toBeUndefined();
+
+    service.setManualArea({ district: 'Bhadohi', state: 'Uttar Pradesh' });
+    expect(service.selectionSource()).toBe('manual');
+    expect(service.canonicalAreaId()).toBe('in-up-bhadohi');
+
+    // Silent background GPS refresh must NOT overwrite manual selection
+    service.requestLocation(false);
+    expect(resolvePosition).toBeUndefined();
+    expect(service.area()?.district).toBe('भदोही');
   });
 });
 

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { getNewsFromProvider } from './src/server/news-proxy.mjs';
+import { getYouTubeTranscript } from './src/server/youtube-transcript.mjs';
 
 const api = express();
 api.get('/api/news', async (request, response) => {
@@ -26,6 +27,14 @@ api.get('/api/news', async (request, response) => {
     request.query['fresh'] === '1',
   );
   response.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=60');
+  response.status(result.status).json(result.body);
+});
+
+api.get('/api/youtube-transcript', async (request, response) => {
+  const url = typeof request.query['url'] === 'string' ? request.query['url'] : '';
+  const lang = request.query['language'] === 'en' ? 'en' : 'hi';
+  const result = await getYouTubeTranscript(url, lang);
+  response.setHeader('Cache-Control', result.status >= 400 ? 'no-store' : 'public, max-age=300');
   response.status(result.status).json(result.body);
 });
 

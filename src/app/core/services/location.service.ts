@@ -1,32 +1,59 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, NgZone, afterNextRender, inject, signal } from '@angular/core';
+import { Injectable, NgZone, afterNextRender, computed, inject, signal } from '@angular/core';
 import { timeout } from 'rxjs';
+import type { GeoArea } from '../data/geo-areas';
+import { GeoRegistryService } from './geo-registry.service';
 import { LanguageService } from './language.service';
 
 const CONSENT_KEY = 'newsgpt-location-consent-v1';
 const AREA_KEY = 'newsgpt-local-area-v1';
+const AREA_ID_KEY = 'newsgpt-area-id-v2';
+const SELECTION_SOURCE_KEY = 'newsgpt-area-source-v2';
+const RECENT_IDS_KEY = 'newsgpt-area-recent-v2';
+const FOLLOWED_IDS_KEY = 'newsgpt-area-followed-v2';
 const LAST_CHECK_KEY = 'newsgpt-location-checked-at-v1';
-const LOCATION_REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const MAX_RECENT_AREAS = 6;
 
 export interface LocalNewsArea {
   district: string;
   state: string;
+  areaId?: string;
 }
 
+export const PRESET_LOCAL_AREAS: readonly LocalNewsArea[] = [
+  { district: 'भदोही', state: 'उत्तर प्रदेश', areaId: 'in-up-bhadohi' },
+  { district: 'वाराणसी', state: 'उत्तर प्रदेश', areaId: 'in-up-varanasi' },
+  { district: 'प्रयागराज', state: 'उत्तर प्रदेश', areaId: 'in-up-prayagraj' },
+  { district: 'लखनऊ', state: 'उत्तर प्रदेश', areaId: 'in-up-lucknow' },
+  { district: 'जौनपुर', state: 'उत्तर प्रदेश', areaId: 'in-up-jaunpur' },
+  { district: 'मिर्ज़ापुर', state: 'उत्तर प्रदेश', areaId: 'in-up-mirzapur' },
+  { district: 'New Delhi', state: 'Delhi', areaId: 'in-dl-delhi' },
+  { district: 'Mumbai', state: 'Maharashtra', areaId: 'in-mh-mumbai' },
+];
+
 type LocationStatus = 'idle' | 'locating' | 'resolving' | 'error';
+export type LocationSelectionSource = 'manual' | 'gps' | 'none';
 
 @Injectable({ providedIn: 'root' })
 export class LocationService {
   private readonly http = inject(HttpClient);
   private readonly zone = inject(NgZone);
   private readonly lang = inject(LanguageService);
+  private readonly registry = inject(GeoRegistryService);
   private requestId = 0;
 
   readonly ready = signal(false);
   readonly area = signal<LocalNewsArea | null>(null);
+  readonly selectedArea = signal<GeoArea | null>(null);
+  readonly selectionSource = signal<LocationSelectionSource>('none');
+  readonly recentAreaIds = signal<string[]>([]);
+  readonly followedAreaIds = signal<string[]>([]);
   readonly promptVisible = signal(false);
   readonly status = signal<LocationStatus>('idle');
   readonly error = signal('');
+
+  readonly canonicalAreaId = computed(() => this.selectedArea()?.id ?? this.area()?.areaId ?? null);
+
   private storedConsent = '';
   private initialDetectionPending = false;
 
@@ -39,14 +66,87 @@ export class LocationService {
     this.tryStartInitialDetection();
   }
 
+  /**
+   * Opens the location picker WITHOUT automatically starting GPS.
+   * Users choose manually from the local offline registry or explicitly tap "Use my location".
+   */
   openPrompt(): void {
     this.error.set('');
     this.status.set('idle');
     this.promptVisible.set(true);
-    this.requestLocation();
   }
 
+  selectGeoArea(geo: GeoArea): void {
+    this.requestId++;
+    const state = this.registry.stateName(geo, this.lang.language());
+    const local: LocalNewsArea = {
+      district: this.lang.language() === 'hi' ? geo.nameHi : geo.nameEn,
+      state,
+      areaId: geo.id,
+    };
+    this.selectedArea.set(geo);
+    this.area.set(local);
+    this.selectionSource.set('manual');
+    this.promptVisible.set(false);
+    this.status.set('idle');
+    this.error.set('');
+
+    this.persist(AREA_ID_KEY, geo.id);
+    this.persist(SELECTION_SOURCE_KEY, 'manual');
+    this.persist(AREA_KEY, JSON.stringify({ district: local.district, state: local.state }));
+    this.pushRecentArea(geo.id);
+  }
+
+  setManualArea(area: LocalNewsArea): void {
+    const resolved =
+      (area.areaId ? this.registry.getById(area.areaId) : null) ??
+      this.registry.resolveLegacy(area.district, area.state);
+
+    if (resolved) {
+      this.selectGeoArea(resolved);
+      return;
+    }
+
+    this.requestId++;
+    const cleaned = { district: area.district.trim(), state: area.state.trim() };
+    if (!cleaned.district) return;
+    this.selectedArea.set(null);
+    this.area.set(cleaned);
+    this.selectionSource.set('manual');
+    this.promptVisible.set(false);
+    this.status.set('idle');
+    this.error.set('');
+    this.persist(SELECTION_SOURCE_KEY, 'manual');
+    this.persist(AREA_KEY, JSON.stringify(cleaned));
+  }
+
+  toggleFollowArea(areaId: string): void {
+    const current = this.followedAreaIds();
+    const next = current.includes(areaId)
+      ? current.filter((id) => id !== areaId)
+      : [...current, areaId];
+    this.followedAreaIds.set(next);
+    this.persist(FOLLOWED_IDS_KEY, JSON.stringify(next));
+  }
+
+  clearRecentAreas(): void {
+    this.recentAreaIds.set([]);
+    try {
+      localStorage.removeItem(RECENT_IDS_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  /**
+   * Explicit user-initiated GPS lookup. Never overwrites a manually selected location
+   * when invoked silently (`showErrors = false`).
+   */
   requestLocation(showErrors = true): void {
+    if (!showErrors && this.selectionSource() === 'manual') {
+      return;
+    }
+
     const requestId = ++this.requestId;
     this.error.set('');
     this.status.set('locating');
@@ -76,12 +176,12 @@ export class LocationService {
           const message =
             error.code === error.PERMISSION_DENIED
               ? this.lang.t(
-                  'स्थान की अनुमति नहीं मिली। अनुमति दें या डिफ़ॉल्ट स्थानीय खबरें जारी रखें।',
-                  'Location permission was denied. Allow it or continue with default local news.',
+                  'स्थान की अनुमति नहीं मिली। नीचे से अपना जिला स्वयं चुनें।',
+                  'Location permission was denied. Choose your district manually below.',
                 )
               : this.lang.t(
-                  'आपका स्थान नहीं मिल सका। फिर प्रयास करें या डिफ़ॉल्ट स्थानीय खबरें जारी रखें।',
-                  'Could not determine your location. Retry or continue with default local news.',
+                  'आपका स्थान नहीं मिल सका। फिर प्रयास करें या जिला स्वयं चुनें।',
+                  'Could not determine your location. Retry or choose your district manually.',
                 );
           this.fail(message, showErrors);
         });
@@ -93,6 +193,8 @@ export class LocationService {
   skipLocation(): void {
     this.requestId++;
     this.area.set(null);
+    this.selectedArea.set(null);
+    this.selectionSource.set('none');
     this.promptVisible.set(false);
     this.status.set('idle');
     this.error.set('');
@@ -111,45 +213,70 @@ export class LocationService {
     this.error.set('');
   }
 
+  private pushRecentArea(areaId: string): void {
+    const next = [areaId, ...this.recentAreaIds().filter((id) => id !== areaId)].slice(
+      0,
+      MAX_RECENT_AREAS,
+    );
+    this.recentAreaIds.set(next);
+    this.persist(RECENT_IDS_KEY, JSON.stringify(next));
+  }
+
   private restore(): void {
     let consent = '';
     let savedArea: LocalNewsArea | null = null;
-    let lastCheckedAt = 0;
+    let savedAreaId = '';
+    let savedSource: LocationSelectionSource = 'none';
     try {
       consent = localStorage.getItem(CONSENT_KEY) ?? '';
       savedArea = this.parseSavedArea(localStorage.getItem(AREA_KEY));
-      lastCheckedAt = Number(localStorage.getItem(LAST_CHECK_KEY) ?? 0);
+      savedAreaId = localStorage.getItem(AREA_ID_KEY) ?? '';
+      const src = localStorage.getItem(SELECTION_SOURCE_KEY);
+      if (src === 'manual' || src === 'gps') savedSource = src;
+      const recents = JSON.parse(localStorage.getItem(RECENT_IDS_KEY) ?? '[]');
+      if (Array.isArray(recents)) {
+        this.recentAreaIds.set(recents.filter((id): id is string => typeof id === 'string'));
+      }
+      const followed = JSON.parse(localStorage.getItem(FOLLOWED_IDS_KEY) ?? '[]');
+      if (Array.isArray(followed)) {
+        this.followedAreaIds.set(followed.filter((id): id is string => typeof id === 'string'));
+      }
     } catch {
       consent = '';
     }
 
-    this.area.set(savedArea);
+    // Resolve canonical area (migrating legacy district/state preferences safely)
+    const canonical =
+      (savedAreaId ? this.registry.getById(savedAreaId) : null) ??
+      (savedArea ? this.registry.resolveLegacy(savedArea.district, savedArea.state) : null);
+
+    if (canonical) {
+      this.selectedArea.set(canonical);
+      this.area.set({
+        district: savedArea?.district ?? (this.lang.language() === 'hi' ? canonical.nameHi : canonical.nameEn),
+        state: savedArea?.state ?? this.registry.stateName(canonical, this.lang.language()),
+        areaId: canonical.id,
+      });
+    } else {
+      this.area.set(savedArea);
+    }
+
+    this.selectionSource.set(savedArea || canonical ? (savedSource === 'none' ? 'manual' : savedSource) : 'none');
     this.storedConsent = consent;
-    this.promptVisible.set(consent !== 'declined' && !(consent === 'granted' && savedArea));
+    const hasArea = Boolean(savedArea || canonical);
+    this.promptVisible.set(consent !== 'declined' && !hasArea);
     this.ready.set(true);
 
-    if (
-      this.lang.selected() &&
-      consent !== 'declined' &&
-      !(consent === 'granted' && savedArea)
-    ) {
+    if (this.lang.selected() && consent !== 'declined' && !hasArea) {
       this.initialDetectionPending = true;
     }
     this.tryStartInitialDetection();
-
-    if (
-      consent === 'granted' &&
-      savedArea &&
-      Date.now() - lastCheckedAt >= LOCATION_REFRESH_INTERVAL_MS
-    ) {
-      this.requestLocation(false);
-    }
   }
 
   private tryStartInitialDetection(): void {
     if (!this.initialDetectionPending || !this.ready()) return;
     this.initialDetectionPending = false;
-    if (this.storedConsent === 'declined' || (this.storedConsent === 'granted' && this.area())) {
+    if (this.storedConsent === 'declined' || this.area() || this.selectionSource() === 'manual') {
       return;
     }
     this.promptVisible.set(true);
@@ -182,28 +309,36 @@ export class LocationService {
           if (!area) {
             this.fail(
               this.lang.t(
-                'आपके जिले का नाम नहीं मिल सका। फिर प्रयास करें या डिफ़ॉल्ट खबरें जारी रखें।',
-                'Could not identify your district. Retry or continue with default news.',
+                'आपके जिले का नाम नहीं मिल सका। नीचे से अपना जिला चुनें।',
+                'Could not identify your district. Please select it below.',
               ),
               showErrors,
             );
             return;
           }
 
-          this.area.set(area);
+          const canonical = this.registry.resolveLegacy(area.district, area.state);
+          this.selectedArea.set(canonical);
+          this.area.set(canonical ? { ...area, areaId: canonical.id } : area);
+          this.selectionSource.set('gps');
           this.promptVisible.set(false);
           this.status.set('idle');
           this.error.set('');
           this.persist(CONSENT_KEY, 'granted');
-          this.persist(AREA_KEY, JSON.stringify(area));
+          this.persist(SELECTION_SOURCE_KEY, 'gps');
+          this.persist(AREA_KEY, JSON.stringify({ district: area.district, state: area.state }));
+          if (canonical) {
+            this.persist(AREA_ID_KEY, canonical.id);
+            this.pushRecentArea(canonical.id);
+          }
           this.persist(LAST_CHECK_KEY, String(Date.now()));
         },
         error: () => {
           if (requestId !== this.requestId) return;
           this.fail(
             this.lang.t(
-              'जिले की जानकारी अभी नहीं मिल सकी। इंटरनेट जाँचें या डिफ़ॉल्ट खबरें जारी रखें।',
-              'Could not look up your district. Check your connection or continue with default news.',
+              'जिले की जानकारी नहीं मिल सकी। नीचे से अपना जिला स्वयं चुनें।',
+              'Could not look up your district. Select your district manually below.',
             ),
             showErrors,
           );
@@ -271,9 +406,11 @@ export class LocationService {
   private removeStoredArea(): void {
     try {
       localStorage.removeItem(AREA_KEY);
+      localStorage.removeItem(AREA_ID_KEY);
+      localStorage.removeItem(SELECTION_SOURCE_KEY);
       localStorage.removeItem(LAST_CHECK_KEY);
     } catch {
-      // Location selection remains available for the current app session.
+      // Ignore storage errors.
     }
   }
 }

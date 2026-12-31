@@ -43,19 +43,19 @@ import { Story, isEditable, statusLabel, topicLabel } from '../../core/models/st
     `
       .wrap{max-width:720px}
       .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-      h1{margin:0;font-size:22px;color:#102a23}
+      h1{margin:0;font-size:22px;color:var(--color-ink)}
       .new{display:inline-flex;min-height:42px;align-items:center;padding:0 14px;border-radius:var(--radius-control);background:var(--color-primary);color:#fff;text-decoration:none;font-size:14px;font-weight:700}
       .card{margin-bottom:12px;padding:16px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-surface);box-shadow:var(--shadow-card)}
       .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-      small{color:#6c7d78}
-      .chip{padding:3px 9px;border-radius:999px;font-size:12px;background:#e6ecea;color:#33433e}
+      small{color:var(--color-muted)}
+      .chip{padding:3px 9px;border-radius:999px;font-size:12px;background:var(--color-surface-elevated);color:var(--color-ink)}
       .chip.pending_review{background:#fff3cd;color:#7a5b00}
-      .chip.published{background:#d3f4e5;color:#0d5c44}
-      .chip.rejected{background:#fdeeee;color:#8a1f1f}
-      h2{margin:8px 0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
-      .reason{margin:6px 0;padding:8px 10px;border-left:4px solid #d64545;background:#fdeeee;color:#8a1f1f;font-size:14px}
+      .chip.published{background:var(--color-tint);color:var(--color-primary)}
+      .chip.rejected{background:var(--color-danger-surface);color:var(--color-danger)}
+      h2{margin:8px 0;font-size:17px;line-height:1.35;overflow-wrap:anywhere;color:var(--color-ink)}
+      .reason{margin:6px 0;padding:8px 10px;border-left:4px solid var(--color-danger);background:var(--color-danger-surface);color:var(--color-danger);font-size:14px}
       .edit{color:var(--color-primary);font-size:14px}
-      .muted{color:#6c7d78}
+      .muted{color:var(--color-muted)}
     `,
   ],
 })

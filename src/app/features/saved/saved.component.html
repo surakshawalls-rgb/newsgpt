@@ -1,29 +1,94 @@
 <main class="saved-page">
   <header>
     <div>
-      <p class="eyebrow">{{ language.t('आपकी लाइब्रेरी', 'YOUR LIBRARY') }}</p>
+      <p class="eyebrow">✦ {{ language.t('आपकी स्मार्ट लाइब्रेरी', 'YOUR SMART LIBRARY') }}</p>
       <h1>{{ language.t('सहेजी गई खबरें', 'Saved news') }}</h1>
-      <p class="page-description">{{ language.t('बाद में पढ़ने के लिए रखी गई खबरें।', 'Stories you kept to read later.') }}</p>
+      <p class="page-description">{{ language.t('ऑफ़लाइन पढ़ने और AI संक्षेप के लिए रखी गई खबरें।', 'Stories stored offline with IndexedDB and AI digest support.') }}</p>
     </div>
-    <a class="ui-button ui-button-secondary" routerLink="/">{{ language.t('फ़ीड पर लौटें', 'Back to feed') }}</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="ui-button ui-button-secondary" routerLink="/history">{{ language.t('इतिहास', 'History') }}</a>
+      <a class="ui-button ui-button-secondary" routerLink="/">{{ language.t('फ़ीड पर लौटें', 'Back to feed') }}</a>
+    </div>
   </header>
+
+  @if (stats(); as s) {
+    <section class="stats-grid" aria-label="Offline Storage Stats">
+      <article>
+        <small>{{ language.t('सहेजी खबरें', 'Saved') }}</small>
+        <strong>{{ articles().length }}</strong>
+      </article>
+      <article>
+        <small>{{ language.t('पठन समय', 'Est. Read') }}</small>
+        <strong>{{ estimatedReadMinutes() }}m</strong>
+      </article>
+      <article>
+        <small>{{ language.t('कैश खबरें', 'Offline DB') }}</small>
+        <strong>{{ s.cachedArticles }}</strong>
+      </article>
+      <article>
+        <small>{{ language.t('AI कैश / टेम्पलेट', 'AI / Templates') }}</small>
+        <strong>{{ s.aiEntries }} / {{ s.templates }}</strong>
+      </article>
+    </section>
+    <div class="storage-bar">
+      <span>
+        {{ language.t('स्टोरेज इंजन:', 'Engine:') }}
+        <strong>{{ s.backend === 'indexeddb' ? 'IndexedDB' : 'Memory' }}</strong>
+        @if (s.estimatedBytes !== null) {
+          · {{ formatBytes(s.estimatedBytes) }}
+        }
+      </span>
+      <button type="button" class="clear-btn" (click)="clearOfflineCache()">
+        {{ cacheCleared() ? language.t('✓ कैश साफ़ हुआ', '✓ Cache cleared') : language.t('कैश साफ़ करें', 'Clear cache') }}
+      </button>
+    </div>
+  }
+
   <app-alert-settings />
-  @if (articles().length === 0) {
+
+  @if (articles().length > 0) {
+    <div class="library-tools">
+      <input
+        class="ui-input"
+        type="search"
+        [ngModel]="filterText()"
+        (ngModelChange)="filterText.set($event)"
+        [placeholder]="language.t('सहेजी खबरों में खोजें…', 'Filter saved stories…')"
+      />
+      <button type="button" class="ui-button ai-digest-btn" (click)="buildDigest()">
+        ✦ {{ language.t('AI डाइजेस्ट', 'AI Digest') }}
+      </button>
+    </div>
+  }
+
+  @if (digest(); as d) {
+    <section class="digest-card animate-fade-up">
+      <div class="digest-head">
+        <strong>✦ {{ language.t('सहेजी खबरों का AI सार', 'Read-Later AI Digest') }}</strong>
+        <button type="button" (click)="digest.set(null)">×</button>
+      </div>
+      <p>{{ d.overview }}</p>
+    </section>
+  }
+
+  @if (filteredArticles().length === 0) {
     <section class="empty-state" aria-live="polite">
       <span aria-hidden="true">☆</span>
-      <h2>{{ language.t('अभी कोई खबर सहेजी नहीं गई', 'No saved stories yet') }}</h2>
-      <p>{{ language.t('दिलचस्प खबरों को यहाँ रखने के लिए फ़ीड में ☆ दबाएँ।', 'Select ☆ on a story in your feed to keep it here.') }}</p>
+      <h2>
+        {{ articles().length === 0 ? language.t('अभी कोई खबर सहेजी नहीं गई', 'No saved stories yet') : language.t('फ़िल्टर से कोई खबर नहीं मिली', 'No stories match your filter') }}
+      </h2>
+      <p>{{ language.t('दिलचस्प खबरों को यहाँ रखने के लिए फ़ीड में ☆ दबाएँ।', 'Select ☆ on any story in your feed to save it here.') }}</p>
     </section>
   } @else {
     <section class="saved-list">
-      @for (article of articles(); track article.id) {
+      @for (article of filteredArticles(); track article.id) {
         <article class="saved-card">
           @if (article.imageUrl) {
             <img [src]="article.imageUrl" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
           }
           <div class="story">
             <p class="byline">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z" /></svg>
               <strong>{{ article.source }}</strong>
               <time [attr.datetime]="article.publishedAt">{{ article.publishedAt | date:'dd MMM yyyy':'+0530':(language.language()==='hi'?'hi-IN':'en-IN') }}</time>
             </p>
@@ -34,7 +99,7 @@
                 {{ language.t('पूरी खबर', 'Read source') }} ↗
               </button>
               <button class="remove" type="button" (click)="bookmarks.toggle(article)">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6" /></svg>
                 {{ language.t('हटाएं', 'Remove') }}
               </button>
             </div>

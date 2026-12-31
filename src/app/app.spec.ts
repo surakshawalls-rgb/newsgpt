@@ -19,6 +19,7 @@ describe('NewsApp', () => {
           useValue: {
             ready: signal(false),
             area: signal(null),
+            canonicalAreaId: signal(null),
             promptVisible: signal(false),
             status: signal('idle'),
             error: signal(''),
